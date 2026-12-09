@@ -3,6 +3,8 @@ import SwiftUI
 struct RootView: View {
     var body: some View {
         TabView {
+            ListenView()
+                .tabItem { Label("Listen", systemImage: "ear") }
             PatternsView()
                 .tabItem { Label("Patterns", systemImage: "waveform.path") }
             PracticeView()

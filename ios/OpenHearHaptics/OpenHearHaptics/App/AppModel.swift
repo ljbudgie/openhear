@@ -7,6 +7,10 @@ import SwiftUI
 final class AppModel: ObservableObject {
     let haptics: HapticPlayer
     let wristband: WristbandBluetooth
+    let listener: SoundListener
+    private let buzzer = BackgroundBuzzer()
+    /// False when another app is on screen. Core Haptics only plays in the foreground.
+    var isInForeground = true
 
     @Published var intensity: Int {
         didSet { defaults.set(intensity, forKey: Keys.intensity) }
@@ -34,6 +38,7 @@ final class AppModel: ObservableObject {
         self.defaults = defaults
         haptics = HapticPlayer()
         wristband = WristbandBluetooth()
+        listener = SoundListener(defaults: defaults)
         if defaults.object(forKey: Keys.intensity) != nil {
             intensity = WristbandIntensity.clamped(defaults.integer(forKey: Keys.intensity))
         } else {
@@ -44,6 +49,26 @@ final class AppModel: ObservableObject {
         rampMs = min(WristbandPacket.maxRampMs, max(0, defaults.integer(forKey: Keys.rampMs)))
         practice = (defaults.data(forKey: Keys.practice)).flatMap { try? PracticeStats.decoded(from: $0) }
             ?? PracticeStats()
+        listener.onDetection = { [weak self] detection in
+            self?.handle(detection)
+        }
+        listener.resumeIfWanted()
+    }
+
+    /// A sound was heard. In the foreground the phone plays the full pattern (and
+    /// the wristband too, if that is on). In the background it gives plain buzzes.
+    func handle(_ detection: Detection) {
+        guard let pattern = PatternLibrary.pattern(id: detection.patternId) else { return }
+        if isInForeground {
+            play(pattern)
+        } else {
+            if let plan = BuzzPlan.plan(forPatternId: pattern.id) {
+                buzzer.buzz(plan)
+            }
+            if playOnWristband {
+                wristband.send(WristbandPacket.pattern(pattern, intensity: intensity), label: pattern.name)
+            }
+        }
     }
 
     /// Plays a pattern on the phone, and on the wristband too if that is switched on.

@@ -19,7 +19,7 @@ struct SettingsView: View {
                 wristbandSection
                 packetLogSection
                 Section {
-                    Text("Environmental sound awareness only. OpenHear Haptics is not a hearing aid or a medical device. This version plays and teaches the patterns. It does not listen or recognise sounds.")
+                    Text("Environmental sound awareness only. OpenHear Haptics is not a hearing aid or a medical device. It can listen through the microphone and play a pattern for a knock, doorbell, alarm, siren or crying baby. It is an aid, not an emergency alarm. Sound is checked on this iPhone only and is never saved or sent.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } header: {

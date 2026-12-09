@@ -11,8 +11,10 @@ struct OpenHearHapticsApp: App {
                 .environmentObject(model)
                 .environmentObject(model.haptics)
                 .environmentObject(model.wristband)
+                .environmentObject(model.listener)
         }
         .onChange(of: scenePhase) { _, phase in
+            model.isInForeground = (phase == .active)
             if phase == .active {
                 model.haptics.appBecameActive()
             }

@@ -26,6 +26,8 @@ final class ListeningPipeline: @unchecked Sendable {
     private let analysisQueue = DispatchQueue(label: "uk.co.theburgessprinciple.openhear.haptics.analysis")
     private var engine: AVAudioEngine?
     private var analyzer: SNAudioStreamAnalyzer?
+    // The analyzer may not keep its observer alive, so the pipeline does.
+    private var observer: ResultsObserver?
 
     init(onScores: @escaping @Sendable ([LabelScore]) -> Void) {
         self.onScores = onScores
@@ -73,6 +75,7 @@ final class ListeningPipeline: @unchecked Sendable {
         }
         self.engine = engine
         self.analyzer = analyzer
+        self.observer = observer
     }
 
     func stop() {
@@ -83,9 +86,12 @@ final class ListeningPipeline: @unchecked Sendable {
         engine = nil
         // Drain anything queued, then drop the analyzer.
         let analyzer = self.analyzer
+        let observer = self.observer
         self.analyzer = nil
+        self.observer = nil
         analysisQueue.async {
             analyzer?.removeAllRequests()
+            _ = observer
         }
     }
 
@@ -96,11 +102,12 @@ final class ListeningPipeline: @unchecked Sendable {
 }
 
 /// Turns SoundAnalysis results into plain label and confidence pairs.
-private final class ResultsObserver: NSObject, SNResultsObserving {
+final class ResultsObserver: NSObject, SNResultsObserving {
     private let onScores: @Sendable ([LabelScore]) -> Void
 
     init(onScores: @escaping @Sendable ([LabelScore]) -> Void) {
         self.onScores = onScores
+        super.init()
     }
 
     func request(_ request: SNRequest, didProduce result: SNResult) {

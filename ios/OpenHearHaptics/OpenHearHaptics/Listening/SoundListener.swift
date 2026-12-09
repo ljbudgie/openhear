@@ -147,7 +147,9 @@ final class SoundListener: ObservableObject {
     }
 
     private func removeObservers() {
-        observers.forEach(NotificationCenter.default.removeObserver)
+        for observer in observers {
+            NotificationCenter.default.removeObserver(observer)
+        }
         observers.removeAll()
     }
 

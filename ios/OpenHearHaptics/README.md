@@ -2,19 +2,53 @@
 
 OpenHear Haptics lets you feel the nine OpenHear wristband vibration patterns on an iPhone, through its Taptic Engine. You can play each pattern, and practise naming them.
 
-It is for environmental sound awareness only. It is not a hearing aid and not a medical device. This version does not use the microphone and does not recognise sounds. It plays and teaches the patterns.
+It is for environmental sound awareness only. It is not a hearing aid and not a medical device. It plays and teaches the patterns, and it has an always-on listening mode that turns a few meaningful sounds into those vibrations (see "Always-on listening" below).
 
 The "Vehicle warning" pattern is a practice pattern only. It is not a safety feature and must not be relied on to warn of a vehicle.
 
 ## Status
 
-This app has not yet been built or run in Xcode, in the Simulator or on an iPhone. The pattern table, packet format and practice scoring have been compiled and tested with Swift on Linux. The screens, Core Haptics and Bluetooth code need Apple's tools, so they will be checked for the first time when you follow the steps below.
+This app has not yet been built or run in Xcode, in the Simulator or on an iPhone. The pattern table, packet format, practice scoring and the listening rules and debouncing (`Model/`) have been compiled and tested with Swift on Linux. The screens, Core Haptics, Bluetooth, microphone and SoundAnalysis code need Apple's tools, so they will be checked for the first time on a Mac build. The workflow `.github/workflows/ios-build.yml` builds and tests the app on a macOS runner with no signing and no secrets. Until that has run green, treat the Apple-only code as uncompiled.
+
+## Always-on listening
+
+The **Listen** screen has one switch, "Listen for sounds". When it is on, the iPhone's microphone listens all the time and the phone vibrates for these sounds:
+
+| Apple classifier label | Heard as | Pattern |
+|---|---|---|
+| `knock` | Knock | 7 Knock |
+| `door_bell` | Doorbell | 2 Doorbell |
+| `smoke_detector` | Smoke or fire alarm | 3 Alarm |
+| `siren`, `police_siren`, `ambulance_siren`, `fire_engine_siren`, `civil_defense_siren` | Siren | 3 Alarm |
+| `baby_crying` | Baby crying | 8 Baby crying |
+
+Apple's classifier has no label called "fire alarm" or "door knock". `smoke_detector` is its label for smoke and fire alarms, and `knock` is its label for knocking. The firmware's own keyword table (`stream/sound_classifier.py`) maps the same sounds to the same patterns, and uses the same 0.6 minimum confidence. Everything else the classifier can hear (speech, music, a dog, a slammed door and about 290 other sounds) is ignored.
+
+How it works:
+
+1. `Listening/ListeningPipeline.swift`: an `AVAudioEngine` input tap feeds `SNAudioStreamAnalyzer` with a `SNClassifySoundRequest` using Apple's built-in classifier (`.version1`).
+2. `Model/SoundListening.swift` (pure Foundation, tested on Linux): the label to pattern table, the confidence threshold (0.6) and the debouncing. The classifier answers about every 0.75 seconds with overlapping windows, so one knock is seen two or three times. After a sound fires, the same pattern stays quiet for a cooldown: knock 2 s, doorbell 4 s, baby crying 6 s, alarm 3 s. A sound that carries on (an alarm) buzzes again each time the cooldown ends. If two sounds arrive together, the more urgent one goes first (alarm, doorbell, baby crying, knock) and the other comes through on the next answer.
+3. `Listening/SoundListener.swift`: the on/off switch, the microphone permission, and restarting after a phone call, a change of headphones or a media reset. The switch stays on between launches.
+4. **Last heard**: a live line, for example "Last heard: Doorbell, 12 seconds ago (82% sure)", and the four before it.
+5. `Info.plist` has `UIBackgroundModes: audio` and `NSMicrophoneUsageDescription` in plain words, so the app keeps listening when you leave it, with the screen locked or another app open.
+
+What you should know:
+
+1. **iOS shows the orange microphone dot** at the top of the screen whenever the microphone is on, including when OpenHear is in the background. That is iOS, and the app cannot hide it. Switch listening off and the dot goes.
+2. **This is an aid, not an emergency alarm.** It can miss a sound and it can hear one that is not there. Do not rely on it for smoke, fire, a baby or any safety need. Keep working smoke alarms with a flashing or vibrating unit if you need one.
+3. **Processing happens on the iPhone only.** The microphone audio is passed to Apple's on-device classifier and dropped. No audio is stored and none is sent anywhere. The app has no network code except the optional Bluetooth link to your own wristband. Only the label and confidence of the last five detections are kept in memory, and they are gone when the app closes.
+4. **Phone calls and other apps.** If a call or another app takes the microphone, the Listen screen says "Paused" and listening starts again by itself when it ends. Music and podcasts keep playing, because the app mixes with other audio.
+5. **Vibrations in the background (to test).** Core Haptics patterns only play while the app is on screen. When another app is in front, the app falls back to the system vibration, which is one fixed buzz, and tells the sounds apart by count: knock 2, doorbell 3, baby crying 4, alarm 6 fast ones (`BuzzPlan` in `Model/SoundListening.swift`). That is a design to test on a real iPhone, not a firmware pattern. If you play on the wristband too, the wristband gets the real pattern either way.
+6. The microphone listens only while the switch is on. Battery use is not measured yet.
+
+The `ListeningLabelsTests` test (Mac only) checks that every label above really exists in Apple's classifier.
 
 ## What is in the app
 
-1. **Patterns.** The nine patterns, each with its name, a one-line description, a small left and right timing strip, and a play button. Tap a row to feel it. The strip lights up as it plays.
-2. **Practice.** "Name the sound". The app plays a random pattern with nothing on screen to give it away. You choose one of the nine names. It tells you if you were right and what the answer was, and "Feel it again" plays it again. It keeps, for each pattern, how many tries, how many right, and the sound you most often mix it up with. These results stay on the iPhone only. There is a reset button.
-3. **Settings.** The strength slider (0 to 255, default 200, as on the wristband), the three left and right sharpness values, and the wristband section.
+1. **Listen.** The switch, a status line, the live "last heard" line, and a short note on the microphone and privacy.
+2. **Patterns.** The nine patterns, each with its name, a one-line description, a small left and right timing strip, and a play button. Tap a row to feel it. The strip lights up as it plays.
+3. **Practice.** "Name the sound". The app plays a random pattern with nothing on screen to give it away. You choose one of the nine names. It tells you if you were right and what the answer was, and "Feel it again" plays it again. It keeps, for each pattern, how many tries, how many right, and the sound you most often mix it up with. These results stay on the iPhone only. There is a reset button.
+4. **Settings.** The strength slider (0 to 255, default 200, as on the wristband), the three left and right sharpness values, and the wristband section.
 
 ## The nine patterns
 
@@ -62,7 +96,16 @@ Bluetooth is built in but not used until you tap **Connect** in Settings. The ap
 4. **Send onset ramp to wristband** sends the control packet 255, ramp in milliseconds divided by 2, 1. The ramp can be 0 to 510 ms.
 5. The last 20 packets sent are listed in hex, newest first.
 
-## Running it on your iPhone
+## Getting it onto your iPhone
+
+Apple only lets an app run on an iPhone if it is signed for that phone. There are four realistic routes. All of them need an Apple ID you can sign in to.
+
+1. **A Mac, a USB cable and a free Apple ID.** This is the route in the steps below. Xcode only runs on a Mac, so you must borrow one (a friend's, a library's, a university's). The app stops opening after 7 days and you re-run it from the Mac.
+2. **No Mac of your own: a Windows PC (or a Mac) and a sideloading tool, using the unsigned `.ipa` from CI.** When `.github/workflows/ios-build.yml` runs green, the `device` job uploads `OpenHearHaptics-unsigned-ipa` as a workflow artifact. A tool such as Sideloadly (Windows and Mac, free) or AltStore signs it with your own Apple ID and installs it over USB. The same free Apple ID limits apply: 7 days, then re-sign, 3 sideloaded apps at a time, and the tool wants your Apple ID password, so use it only if you trust it. This has not been tried with this app yet.
+3. **Paid Apple Developer Program (about £79 a year in the UK) and TestFlight.** CI can build, sign and upload the app to TestFlight with no Mac on your side, but that needs your developer account, an App Store Connect API key and signing certificates stored as GitHub secrets. Those are not set up and this repository uses no secrets. You then install the free TestFlight app on the iPhone and accept an invite. Builds last 90 days. Enrolment can take a day or more.
+4. **A rented cloud Mac** (for example MacinCloud or MacStadium). You can build there with Xcode over remote desktop, but you cannot plug your iPhone into it, so it only helps together with route 3. It is not a good fit on its own.
+
+## Running it on your iPhone from a Mac
 
 You need a Mac, your iPhone and a USB cable. A free Apple ID is enough.
 
@@ -103,9 +146,17 @@ You need a Mac, your iPhone and a USB cable. A free Apple ID is enough.
 
 With a free Apple ID, an app you install from Xcode stops opening after 7 days. To keep using it, plug the iPhone in and press **Run** in Xcode again. Your settings and practice results are kept. A paid Apple Developer account removes this limit, but you do not need one.
 
+## Building and testing in CI
+
+`.github/workflows/ios-build.yml` runs on a `macos-15` runner on every push to `ios-haptics-app` and on every pull request that touches `ios/`. It uses no secrets and no signing. It runs `xcodegen generate`, then:
+
+1. builds for the generic iOS Simulator;
+2. runs the XCTests on an iPhone simulator;
+3. builds Release for a generic iOS device with `CODE_SIGNING_ALLOWED=NO`, and uploads the unsigned `.ipa` as an artifact.
+
 ## Building and testing from the command line (Mac only)
 
-The Simulator has no vibration motor, so on the Simulator the app shows the "cannot play custom vibrations" notice. That is expected.
+The Simulator has no vibration motor, so on the Simulator the app shows the "cannot play custom vibrations" notice. That is expected. Check listening on a real iPhone, where the microphone and the Taptic Engine are real.
 
 ```
 cd ios/OpenHearHaptics
@@ -121,10 +172,11 @@ Replace `iPhone 16` with any iPhone name from the list.
 ## Files
 
 1. `project.yml`: the XcodeGen project definition. iOS 17 or later, iPhone only, portrait.
-2. `Support/Info.plist`: app settings, including the Bluetooth message "OpenHear connects to your wristband to play sound patterns on it."
+2. `Support/Info.plist`: app settings, including the microphone message, the audio background mode and the Bluetooth message "OpenHear connects to your wristband to play sound patterns on it."
 3. `OpenHearHaptics/Model/`: the pattern table, the haptic plan and sharpness constants, the packet format and the practice scores. No Apple-only frameworks, so these build and test anywhere.
+3. (listening) `OpenHearHaptics/Listening/`: the microphone and SoundAnalysis pipeline, the listener and the background buzzer.
 4. `OpenHearHaptics/Haptics/HapticPlayer.swift`: Core Haptics playback.
 5. `OpenHearHaptics/Bluetooth/WristbandBluetooth.swift`: the wristband link.
 6. `OpenHearHaptics/Views/`: the Patterns, Practice and Settings screens. All text uses Dynamic Type and every control has a VoiceOver label.
-7. `OpenHearHapticsTests/`: XCTests for the patterns, packets and practice scores.
+7. `OpenHearHapticsTests/`: XCTests for the patterns, packets, practice scores, listening rules, debouncing and "last heard" wording. `ListeningLabelsTests` needs a Mac.
 8. `Scripts/check_patterns.py`: checks the table against the firmware.

@@ -44,6 +44,7 @@ from dsp import config
 from dsp.audiogram_profile import Prescription, prescribe
 from dsp.compression import WDRCompressor
 from dsp.feedback_canceller import FeedbackCanceller
+from dsp.filters import Biquad, high_shelf
 from dsp.living_profile_loader import LivingProfileConfig, load_living_profile
 from dsp.multiband_compression import MultibandWDRCompressor
 from dsp.noise_reduction import SpectralSubtractor
@@ -57,6 +58,11 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+#: Corner frequency of the music-mode treble high-shelf (Hz).
+MUSIC_TREBLE_SHELF_HZ: float = 4000.0
+#: Largest treble lift or cut, in dB, that a profile's music-mode boost may apply.
+MUSIC_TREBLE_BOOST_LIMIT_DB: float = 6.0
 
 # Derived constant: bytes per buffer frame for int16 mono input.
 _BYTES_PER_FRAME = config.FRAMES_PER_BUFFER * config.SAMPLE_FORMAT_WIDTH_BYTES
@@ -265,12 +271,35 @@ def build_dsp_chain(
         voice_gain = active_context.voice_clarity_gain
         if active_context.compression_ratio_override is not None:
             comp_ratio = active_context.compression_ratio_override
+        # The compression ratio is derived from the person's own profile, so
+        # the log records only whether the context set one, not its value.
         logger.info(
-            "Context overrides applied — NR=%.2f, voice_gain=%.1f, comp_ratio=%.1f",
+            "Context overrides applied: NR=%.2f, voice_gain=%.1f, "
+            "compression ratio override %s",
             nr_alpha,
             voice_gain,
-            comp_ratio,
+            "set" if active_context.compression_ratio_override is not None else "not set",
         )
+
+    # Record how the compression ratio moved away from the prescription mean,
+    # so the same movement can be carried into the multi-band compressor,
+    # which keeps its own per-band prescription ratios.  The context override
+    # is expressed as a scale relative to the profile's preferred ratio, so
+    # the per-band shape of the prescription is kept; the bounded delta is
+    # additive, as it is for the single-band compressor.
+    ratio_scale = 1.0
+    ratio_offset = 0.0
+    if (
+        active_context is not None
+        and active_context.compression_ratio_override is not None
+        and living_profile is not None
+        and living_profile.preferred_compression_ratio > 0.0
+    ):
+        ratio_scale = (
+            active_context.compression_ratio_override
+            / living_profile.preferred_compression_ratio
+        )
+    ratio_before_delta = comp_ratio
 
     # Apply the bounded delta (per-contact + fatigue bias).  All limits are
     # enforced inside ProfileDelta; the apply_* helpers floor at safe values.
@@ -280,6 +309,7 @@ def build_dsp_chain(
         nr_alpha = delta.apply_to_nr_alpha(nr_alpha)
         # BGSP-style audit line so the receipt is recoverable from logs.
         logger.info("BGSP|dsp-delta-applied|%s", delta.explain())
+        ratio_offset = comp_ratio - ratio_before_delta
 
     if config.NOISE_REDUCTION_ENABLED:
         chain.append(
@@ -302,6 +332,8 @@ def build_dsp_chain(
                     release_s=config.COMPRESSION_RELEASE_S,
                     ear="mean",
                     preference_offsets=pref_offsets,
+                    ratio_scale=ratio_scale,
+                    ratio_offset=ratio_offset,
                 )
             )
             logger.info(
@@ -373,6 +405,36 @@ def build_dsp_chain(
     if not chain:
         logger.warning("All DSP stages disabled – audio will be passed through unchanged.")
 
+    # Music-mode treble lift from the living profile's preference layer.
+    # Applied only while the active context is "music", through the existing
+    # high-shelf biquad, and kept ahead of the output safety limiter so the
+    # extra level can never push the output past the ceiling.
+    if (
+        living_profile is not None
+        and active_context is not None
+        and active_context.name == "music"
+        and living_profile.music_mode_treble_boost_db != 0.0
+    ):
+        boost_db = max(
+            -MUSIC_TREBLE_BOOST_LIMIT_DB,
+            min(MUSIC_TREBLE_BOOST_LIMIT_DB, living_profile.music_mode_treble_boost_db),
+        )
+        chain.append(
+            Biquad(
+                high_shelf(
+                    MUSIC_TREBLE_SHELF_HZ,
+                    boost_db,
+                    slope=1.0,
+                    sample_rate=config.SAMPLE_RATE,
+                )
+            )
+        )
+        logger.info(
+            "Stage added: music-mode treble high-shelf (%+.1f dB from %.0f Hz)",
+            boost_db,
+            MUSIC_TREBLE_SHELF_HZ,
+        )
+
     # Final, always-on safety stage: cap the output level so nothing above the
     # configured ceiling can reach the user's aids/ears, regardless of what the
     # upstream stages (or a hand-edited config) produced.  This is the software
@@ -401,6 +463,7 @@ def _resolve_runtime_delta(
     contacts_path: str | None = None,
     fatigue_enabled: bool = False,
     fatigue_recovery_file: str | None = None,
+    fatigue_allowed: bool = True,
 ) -> ProfileDelta:
     """Compose the runtime :class:`ProfileDelta` from active sources.
 
@@ -419,7 +482,7 @@ def _resolve_runtime_delta(
         from dsp.contact_profiles import active_delta as _contact_active_delta
 
         parts.append(_contact_active_delta(contact_id, path=contacts_path))
-    if fatigue_enabled:
+    if fatigue_enabled and fatigue_allowed:
         from dsp.fatigue import fatigue_delta_from_file
 
         parts.append(fatigue_delta_from_file(fatigue_recovery_file))
@@ -510,6 +573,7 @@ def run_pipeline(
                 contacts_path=contacts_path,
                 fatigue_enabled=fatigue_enabled,
                 fatigue_recovery_file=fatigue_recovery_file,
+                fatigue_allowed=living_profile is None or living_profile.fatigue_aware,
             ),
             living_profile=living_profile,
             context_name=context_name,

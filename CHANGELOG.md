@@ -9,6 +9,17 @@ release; they will be called out under a **Breaking** subsection.
 
 ## [Unreleased]
 
+### Added
+
+- Adoption pack for NHS, council and public-sector teams in `docs/adoption/`: overview, "Adopt OpenHear in a week" guide, software intended purpose for the non-device software parts, licence position, costed bill of materials (estimates), safety pack starter with hazard log template and draft risk file outline, evidence summary, and email contact.
+- README sections "For NHS, council and public-sector adopters" and "Why open and inspectable".
+- `publiccode.yml` metadata for public-sector software catalogues, and `CITATION.cff`.
+
+### Changed
+
+- `docs/INTEGRATORS.md` and `NOTICE`: removed the requirement for written permission from the author before production clinical deployment, which conflicted with the Apache License 2.0. Replaced it with the position that adopters carry their own regulatory, clinical safety and information governance responsibilities. Filled the placeholder contact with the author's email.
+- `docs/HEARING_LOSS_AND_DEMENTIA.md`: corrected the description of the 2024 Lancet Commission figures (midlife hearing loss about 7%, joint largest of 14 modifiable risk factors, level with high LDL cholesterol; about 8%, the largest of 12, in 2020), stated as rationale only.
+
 ### Fixed
 
 - Follow-up to the multi-band WDRC and living profile integration (#107). Import order in `dsp/multiband_compression.py` fixed for ruff; unused `tempfile` import removed from `tests/test_living_profile_loader.py` (CodeQL alert 100). The "Context overrides applied" log no longer prints the profile-derived compression ratio (CodeQL alert 99); it records only whether the context set an override.

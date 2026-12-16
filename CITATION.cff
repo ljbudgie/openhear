@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use OpenHear, please cite it as below."
+title: "OpenHear: open-source research platform for environmental sound awareness through audiogram-weighted haptic patterns"
+type: software
+authors:
+  - family-names: Burgess
+    given-names: Lewis James
+    email: lewisjames@theburgessprinciple.com
+version: "1.8.0"
+license: Apache-2.0
+repository-code: "https://github.com/ljbudgie/openhear"
+abstract: >-
+  OpenHear is an open-source research platform that recognises a small set of
+  everyday sounds and maps each to a short, distinct vibration pattern, which
+  can be weighted by the person's own audiogram. It is a research platform,
+  not a certified medical device and not a hearing aid.
+keywords:
+  - hearing loss
+  - deaf
+  - accessibility
+  - assistive technology
+  - haptics
+  - sound recognition
+  - audiogram
+  - audiology
+  - open hardware

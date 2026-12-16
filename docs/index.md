@@ -20,6 +20,14 @@ Burgess Principle. The rest of this index routes everyone else.
 Turn the graph into a Living Hearing Profile in plain English. Email-only
 list if you want to stay in touch: lewisjames@theburgessprinciple.com.
 
+## I work for the NHS, a council or another public-sector service
+
+→ [`docs/adoption/README.md`](adoption/README.md) *(adoption pack)*
+→ [`docs/adoption/ADOPT_IN_A_WEEK.md`](adoption/ADOPT_IN_A_WEEK.md) *(adopt in a week)*
+
+A free starting pack: intended purpose, licence position, safety pack
+starter, costed bill of materials, evidence summary and an email contact.
+
 ## I am an industry leader or executive
 
 → [`docs/BURGESS_PRINCIPLE.md`](BURGESS_PRINCIPLE.md)

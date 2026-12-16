@@ -21,6 +21,31 @@
 > The only intended-purpose statement is in [docs/INTENDED_PURPOSE.md](docs/INTENDED_PURPOSE.md):
 > *OpenHear is a research platform that turns the wearer's own audiogram into haptic patterns for environmental sound awareness. It is not a certified medical device, not a hearing aid, and not a replacement for clinical care.*
 
+## For NHS, council and public-sector adopters
+
+OpenHear is free and open source. Any NHS body, council, charity or public-sector team may use, change and build on it under its licences, with no permission needed and no licence fee.
+
+The [adoption pack](docs/adoption/README.md) gathers what an adopting team usually asks for first:
+
+- [Adopt OpenHear in a week](docs/adoption/ADOPT_IN_A_WEEK.md), a short guide that starts with the software only
+- [Software intended purpose](docs/adoption/SOFTWARE_INTENDED_PURPOSE.md) for the non-device software parts
+- [Licence position](docs/adoption/LICENCE.md) in plain words
+- [Costed bill of materials](docs/adoption/BILL_OF_MATERIALS_COSTED.md) for the v2 wristband (estimates)
+- [Safety pack starter](docs/adoption/SAFETY_PACK.md), with a hazard log template and draft risk file outline (not certified)
+- [Evidence](docs/adoption/EVIDENCE.md): what has been tested, and what has not
+- [Contact](docs/adoption/CONTACT.md), by email only: lewisjames@theburgessprinciple.com
+
+OpenHear is a research platform, not a certified medical device. The pack is a starting point for an adopter's own regulatory and clinical safety work, not a claim of endorsement or proven benefit.
+
+## Why open and inspectable
+
+OpenHear is built so that anyone can look inside it. The case for that is simple and practical:
+
+- **Auditability.** The source code, hardware designs, test methods and bench results are public, including weak results. Clinicians, researchers, regulators and users can check how it behaves rather than take it on trust.
+- **User control of their own data.** Sound recognition runs on the person's own phone or laptop. Nothing is sent to a cloud, and the audiogram stays with the person.
+- **Repairability.** The wristband is built from common parts with published bills of materials, assembly guides and printable case files, so units can be repaired, reprinted or rebuilt.
+- **No lock-in.** Open licences mean no single supplier controls access, pricing or continued support. Anyone can maintain, adapt or fork the project.
+
 ## Tinnitus safety notice
 
 OpenHear is not designed to treat or manage tinnitus. If you have tinnitus in one ear only, pulsatile tinnitus, or sudden-onset tinnitus with hearing loss, see a healthcare professional promptly (NICE NG155 section 1.2). If tinnitus is linked to thoughts of self-harm or suicide, seek help urgently. If you think amplification is making your tinnitus worse, speak to your audiologist first. Further information: https://tinnitus.org.uk/how-we-can-help/
@@ -39,6 +64,8 @@ The repository also contains exploratory architecture notes on longer-term ideas
 ## Contents
 
 - <a href="START_HERE.md">Start here</a>
+- [For NHS, council and public-sector adopters](#for-nhs-council-and-public-sector-adopters)
+- [Why open and inspectable](#why-open-and-inspectable)
 - [Why OpenHear in 2026](#why-openhear-in-2026)
 - [What this is](#what-this-is)
 - [The Burgess Principle](#the-burgess-principle)

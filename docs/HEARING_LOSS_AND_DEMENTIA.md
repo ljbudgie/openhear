@@ -16,7 +16,9 @@
 
 - **Causation is not proven.** Hearing loss could act as a cause, a catalyst, a consequence of shared neurodegenerative processes, or some combination.
 - Major trial evidence (including the main ACHIEVE findings for the broader, healthier cohort) has **not** cleanly shown that hearing aids slow cognitive decline across the population studied.
-- The 2024 *Lancet* Dementia Prevention, Intervention and Care update **reduced** the relative weight given to hearing loss compared with earlier reports; factors such as depression, diabetes, and social isolation rank higher in that analysis.
+- The 2024 *Lancet* Commission on dementia prevention, intervention and care estimates that midlife hearing loss accounts for about **7%** of dementia cases, **joint largest of its 14** modifiable risk factors, level with high LDL cholesterol (also 7%). In the 2020 report the figure was about **8%**, the largest of 12.
+- These are population-level estimates of association from modelling. They are **rationale only**: they help explain why staying connected to sound matters, and they are not evidence that OpenHear, or any device, reduces dementia risk.
+- The same 2024 report says the evidence that treating hearing loss decreases dementia risk is now stronger than in its previous report. Even so, this does not show that any particular device prevents dementia for an individual.
 - UK professional bodies (BSA, BAA, BSHAA) have cautioned against public messaging that implies hearing loss *causes* dementia or that treating it will reliably reduce an individual’s dementia risk.
 
 Popular and commercial messaging often collapses “association” into “cause” and “hearing aids prevent dementia.” That stronger claim is not supported by the current evidence base.

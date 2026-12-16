@@ -39,8 +39,7 @@ import numpy as np
 
 from dsp.audiogram_profile import BandPrescription, Prescription
 from dsp.compression import WDRCompressor
-from dsp.filters import BiquadCoeffs, Biquad
-
+from dsp.filters import Biquad, BiquadCoeffs
 
 # ── Linkwitz–Riley crossover helpers ─────────────────────────────────────
 
@@ -120,6 +119,17 @@ class MultibandWDRCompressor:
         preference_offsets: Optional dict of ``{freq_hz: offset_db}`` from
             the living profile's preference layer.  Added to the
             prescription gain per band.
+        ratio_scale: Multiplier applied to every band's prescription
+            ratio.  Used to carry a context's ``compression_ratio_override``
+            into the multi-band compressor while keeping the per-band shape
+            of the prescription.  ``1.0`` (the default) leaves the
+            prescription ratios unchanged.
+        ratio_offset: Value added to every band's ratio after scaling, for
+            the bounded compression-ratio delta from per-contact or
+            fatigue bias.  ``0.0`` (the default) adds nothing.
+
+    Each band's final ratio is ``max(1.0, prescription_ratio * ratio_scale
+    + ratio_offset)``, so it never drops below linear (1:1).
     """
 
     def __init__(
@@ -130,8 +140,14 @@ class MultibandWDRCompressor:
         release_s: float = 0.050,
         ear: str = "mean",
         preference_offsets: dict[int, float] | None = None,
+        ratio_scale: float = 1.0,
+        ratio_offset: float = 0.0,
     ) -> None:
+        if ratio_scale <= 0.0:
+            raise ValueError(f"ratio_scale must be positive, got {ratio_scale}")
         self._sample_rate = sample_rate
+        self._ratio_scale = float(ratio_scale)
+        self._ratio_offset = float(ratio_offset)
         self._bands: list[_Band] = []
 
         # Merge prescription data for the selected ear(s).
@@ -170,7 +186,7 @@ class MultibandWDRCompressor:
                 gain_linear=10.0 ** (gain_db / 20.0),
                 compressor=WDRCompressor(
                     sample_rate=sample_rate,
-                    ratio=bp.ratio,
+                    ratio=max(1.0, bp.ratio * self._ratio_scale + self._ratio_offset),
                     knee_dbfs=bp.knee_dbfs,
                     attack_s=attack_s,
                     release_s=release_s,

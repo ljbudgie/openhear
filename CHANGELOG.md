@@ -9,6 +9,12 @@ release; they will be called out under a **Breaking** subsection.
 
 ## [Unreleased]
 
+### Fixed
+
+- Follow-up to the multi-band WDRC and living profile integration (#107). Import order in `dsp/multiband_compression.py` fixed for ruff; unused `tempfile` import removed from `tests/test_living_profile_loader.py` (CodeQL alert 100). The "Context overrides applied" log no longer prints the profile-derived compression ratio (CodeQL alert 99); it records only whether the context set an override.
+- The active context's `compression_ratio_override` now reaches the multi-band compressor. Each band's prescription ratio is scaled by the override divided by the profile's `preferred_compression_ratio`, so the per-band shape of the prescription is kept. The bounded compression-ratio delta from per-contact or fatigue bias is carried into the multi-band compressor in the same way.
+- `music_mode_treble_boost_db` is applied as a high-shelf lift (from 4 kHz, limited to plus or minus 6 dB) while the `music` context is active, ahead of the output safety limiter. If a living profile sets `fatigue_aware` to false, the `--fatigue` bias is not applied.
+
 ### Changed
 
 - Hardware and wristband docs aligned with `docs/INTENDED_PURPOSE.md`: the intended path is haptic environmental sound awareness, not a hearing aid or PSAP. Classification on the current v2 path runs on a companion device; the wristband is the haptic endpoint. The v2 XIAO folder is listed as the recommended daily-wear build. Exploratory Tympan / in-ear amplification docs are labelled research and not intended use.

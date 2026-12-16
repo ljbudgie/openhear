@@ -1,0 +1,63 @@
+publiccodeYmlVersion: "0.2"
+
+name: OpenHear
+url: https://github.com/ljbudgie/openhear.git
+softwareType: library
+platforms:
+  - windows
+  - mac
+  - linux
+  - android
+developmentStatus: beta
+softwareVersion: "1.8.0"
+releaseDate: "2026-11-10"
+
+description:
+  en:
+    genericName: Sound awareness research software
+    shortDescription: Open-source sound awareness research software with wrist vibration patterns
+    longDescription: >
+      OpenHear is an open-source research platform for environmental sound
+      awareness. It recognises a small set of everyday sounds, such as a
+      doorbell, alarm, knock or voice, and maps each to a short, distinct
+      vibration pattern, which can be weighted by the person's own audiogram.
+      Recognition runs on the person's own phone or laptop, and nothing is
+      sent to a cloud. It does not amplify sound and works alongside hearing
+      aids or when aids are out. An open wristband design is in development.
+      OpenHear is a research platform, not a certified medical device and not
+      a hearing aid. An adoption pack for NHS, council and public-sector teams
+      is included.
+    documentation: https://github.com/ljbudgie/openhear
+    features:
+      - Recognises a small set of everyday sounds
+      - Maps each sound class to a distinct vibration pattern
+      - Weights patterns by the person's own audiogram
+      - Runs locally, with no cloud
+      - Open hardware design files for a wristband in development
+
+legal:
+  license: Apache-2.0
+  mainCopyrightOwner: Lewis James Burgess
+
+maintenance:
+  type: internal
+  contacts:
+    - name: Lewis James Burgess
+      email: lewisjames@theburgessprinciple.com
+
+localisation:
+  localisationReady: false
+  availableLanguages:
+    - en
+
+categories:
+  - it-development
+
+intendedAudience:
+  countries:
+    - GB
+  scope:
+    - healthcare
+    - local-authorities
+    - research
+    - welfare

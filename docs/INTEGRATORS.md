@@ -10,27 +10,35 @@
 
 ---
 
-### 1. Permission First
+### 1. Open to Use, With Your Own Responsibilities
 
-This guide is written for engineering teams — and AI coding agents
-acting on behalf of those teams — who have received **written
-permission from the author** to deploy the OpenHear Sovereign Advocacy
-Layer in a production clinical environment.
+OpenHear is free and open source under the Apache License 2.0 (see
+[`LICENSE`](../LICENSE)). You do not need written permission from the
+author to use, modify, evaluate or deploy any part of this repository,
+including in a clinical or public-sector setting. Cloning the repository,
+reading the source, running the tests, building prototypes and deploying
+are all permitted by the licence.
 
-Cloning the repository, reading the source, running the tests, and
-experimenting locally is welcome and unrestricted. You do not need
-permission to learn how the layer works, build a prototype, or
-evaluate it against your own systems.
+What the licence does not do is take on your responsibilities. If you
+deploy OpenHear, or a product built on it, you are responsible for:
 
-Permission is required before the layer is shipped inside a product
-that touches real patient data in a real clinic.
+- deciding the intended purpose of what you deploy, and whether that
+  purpose makes it a medical device under the rules that apply to you;
+- any regulatory obligations that follow, including conformity
+  assessment and registration where they apply;
+- your own clinical safety case, risk management and information
+  governance;
+- supporting and maintaining the version you deploy.
 
-To request permission, contact:
+OpenHear is provided "as is", without warranty, as section 7 of the
+Apache License 2.0 sets out. It is a research platform and is not a
+certified medical device.
 
-> **[CONTACT — author to complete]**
+The Apache License 2.0 does not grant permission to use trade names or
+marks (section 6). If you describe an integration as OpenHear, please
+keep the invariants in section 3 so that the name keeps its meaning.
 
-(See the repository `NOTICE` file. The contact placeholder is
-intentional — the author completes it on a per-deployment basis.)
+Questions, by email only: lewisjames@theburgessprinciple.com
 
 ---
 

@@ -5,12 +5,11 @@ OpenHear — Built on the Burgess Principle
    Principle, a framework authored by Lewis James Burgess for ethical,
    sovereign clinical data handling in audiology.
 
-2. Commercial integrators — including but not limited to hearing device
-   manufacturers, audiology software vendors, and AI system developers —
-   must obtain written permission from the author before deploying this
-   software in any production clinical environment. Cloning the repository
-   and experimenting locally is welcome and unrestricted; the permission
-   requirement applies to production clinical deployment.
+2. The software is distributed under the Apache License, Version 2.0.
+   No written permission from the author is needed to use, modify or
+   deploy it, including in a production clinical environment. Anyone who
+   deploys it carries their own regulatory, clinical safety and
+   information governance responsibilities.
 
 3. Integration must preserve the following invariants or it is not a valid
    OpenHear integration:
@@ -42,7 +41,7 @@ OpenHear — Built on the Burgess Principle
    OpenHear will never import Iris. Integrators do not need to wait for
    Iris and should not couple their integration to it.
 
-5. Contact for permission requests: [CONTACT — author to complete]
+5. Contact, by email only: lewisjames@theburgessprinciple.com
 
 ----
 

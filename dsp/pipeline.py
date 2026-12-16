@@ -44,6 +44,8 @@ from dsp import config
 from dsp.audiogram_profile import Prescription, prescribe
 from dsp.compression import WDRCompressor
 from dsp.feedback_canceller import FeedbackCanceller
+from dsp.living_profile_loader import LivingProfileConfig, load_living_profile
+from dsp.multiband_compression import MultibandWDRCompressor
 from dsp.noise_reduction import SpectralSubtractor
 from dsp.output_safety import OutputSafetyLimiter
 from dsp.own_voice_bypass import OwnVoiceBypass
@@ -184,6 +186,8 @@ def build_dsp_chain(
     prescription: "Prescription | None" = None,
     *,
     delta: ProfileDelta | None = None,
+    living_profile: LivingProfileConfig | None = None,
+    context_name: str | None = None,
 ) -> list:
     """Construct and return the ordered list of active DSP processors.
 
@@ -203,8 +207,39 @@ def build_dsp_chain(
             (roadmap S3) — see :mod:`dsp.contact_profiles` and
             :mod:`dsp.fatigue`.  ``None`` (the default) is equivalent to
             the identity delta and preserves prior behaviour.
+        living_profile: Optional :class:`~dsp.living_profile_loader.LivingProfileConfig`
+            loaded from a Living Hearing Profile.  When present, enables
+            multi-band WDRC (per-frequency compression driven by the
+            prescription + preference offsets) and context-aware DSP
+            parameter selection.  Supersedes *prescription* when both
+            are provided — the living profile already contains its own
+            prescription.
+        context_name: Optional context name to activate from the living
+            profile's context map (e.g. ``"noisy_environment"``,
+            ``"music"``).  Overrides the profile's default active context.
     """
     chain = []
+
+    # ── Resolve the active context from the living profile ─────────────
+    active_context = None
+    use_multiband = False
+    pref_offsets: dict[int, float] | None = None
+
+    if living_profile is not None:
+        # Override active context if requested.
+        if context_name:
+            living_profile.active_context_name = context_name
+        active_context = living_profile.active_context
+        if active_context:
+            logger.info(
+                "Context active: %s (%s)",
+                active_context.name,
+                active_context.label,
+            )
+        # Use the living profile's prescription.
+        prescription = living_profile.prescription
+        pref_offsets = living_profile.preference_offsets_mean()
+        use_multiband = True
 
     # Derive compressor and voice-clarity parameters.  When a prescription is
     # present, use the mean of both ears (appropriate for a mono output path);
@@ -223,7 +258,19 @@ def build_dsp_chain(
         comp_knee = config.COMPRESSION_KNEE_DBFS
         voice_gain = config.VOICE_CLARITY_GAIN
 
+    # Apply context-aware overrides.
     nr_alpha = config.NOISE_FLOOR_MULTIPLIER
+    if active_context is not None:
+        nr_alpha = active_context.noise_reduction_aggressiveness
+        voice_gain = active_context.voice_clarity_gain
+        if active_context.compression_ratio_override is not None:
+            comp_ratio = active_context.compression_ratio_override
+        logger.info(
+            "Context overrides applied — NR=%.2f, voice_gain=%.1f, comp_ratio=%.1f",
+            nr_alpha,
+            voice_gain,
+            comp_ratio,
+        )
 
     # Apply the bounded delta (per-contact + fatigue bias).  All limits are
     # enforced inside ProfileDelta; the apply_* helpers floor at safe values.
@@ -246,16 +293,32 @@ def build_dsp_chain(
         logger.info("Stage added: SpectralSubtractor")
 
     if config.COMPRESSION_ENABLED:
-        chain.append(
-            WDRCompressor(
-                sample_rate=config.SAMPLE_RATE,
-                ratio=comp_ratio,
-                knee_dbfs=comp_knee,
-                attack_s=config.COMPRESSION_ATTACK_S,
-                release_s=config.COMPRESSION_RELEASE_S,
+        if use_multiband and prescription is not None:
+            chain.append(
+                MultibandWDRCompressor(
+                    prescription=prescription,
+                    sample_rate=config.SAMPLE_RATE,
+                    attack_s=config.COMPRESSION_ATTACK_S,
+                    release_s=config.COMPRESSION_RELEASE_S,
+                    ear="mean",
+                    preference_offsets=pref_offsets,
+                )
             )
-        )
-        logger.info("Stage added: WDRCompressor")
+            logger.info(
+                "Stage added: MultibandWDRCompressor (%d bands, with preference offsets)",
+                chain[-1].band_count,
+            )
+        else:
+            chain.append(
+                WDRCompressor(
+                    sample_rate=config.SAMPLE_RATE,
+                    ratio=comp_ratio,
+                    knee_dbfs=comp_knee,
+                    attack_s=config.COMPRESSION_ATTACK_S,
+                    release_s=config.COMPRESSION_RELEASE_S,
+                )
+            )
+            logger.info("Stage added: WDRCompressor")
 
     if config.VOICE_CLARITY_ENABLED:
         chain.append(
@@ -370,6 +433,8 @@ def run_pipeline(
     measure_latency: bool = False,
     metrics_path: str | None = None,
     audiogram_path: str | None = None,
+    living_profile_path: str | None = None,
+    context_name: str | None = None,
     contact_id: str | None = None,
     contacts_path: str | None = None,
     fatigue_enabled: bool = False,
@@ -422,17 +487,32 @@ def run_pipeline(
         pa.terminate()
         sys.exit(1)
 
+    # Load the living profile or basic audiogram.
+    living_profile: LivingProfileConfig | None = None
+    prescription: Prescription | None = None
+    if living_profile_path:
+        living_profile = load_living_profile(living_profile_path)
+        logger.info(
+            "Living Hearing Profile loaded for %s — %d contexts available",
+            living_profile.subject,
+            len(living_profile.contexts),
+        )
+    elif audiogram_path:
+        prescription = _load_prescription(audiogram_path)
+
     dsp_chain = (
         []
         if bypass
         else build_dsp_chain(
-            prescription=_load_prescription(audiogram_path) if audiogram_path else None,
+            prescription=prescription,
             delta=_resolve_runtime_delta(
                 contact_id=contact_id,
                 contacts_path=contacts_path,
                 fatigue_enabled=fatigue_enabled,
                 fatigue_recovery_file=fatigue_recovery_file,
             ),
+            living_profile=living_profile,
+            context_name=context_name,
         )
     )
     if bypass:
@@ -543,6 +623,23 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "the individual's audiogram rather than the static config defaults.",
     )
     parser.add_argument(
+        "--living-profile",
+        default=None,
+        metavar="PATH",
+        help="Path to an openhear-living-profile-v1 JSON file.  Enables "
+        "multi-band WDRC (per-frequency compression with preference "
+        "offsets) and context-aware DSP parameters.  Supersedes "
+        "--audiogram when both are provided.",
+    )
+    parser.add_argument(
+        "--context",
+        default=None,
+        metavar="NAME",
+        help="Activate a context from the living profile's context map "
+        "(e.g. 'noisy_environment', 'music', 'phone_call').  Requires "
+        "--living-profile.",
+    )
+    parser.add_argument(
         "--contact",
         default=None,
         metavar="CONTACT_ID",
@@ -583,6 +680,8 @@ if __name__ == "__main__":
         measure_latency=args.latency,
         metrics_path=args.metrics_csv,
         audiogram_path=args.audiogram,
+        living_profile_path=args.living_profile,
+        context_name=args.context,
         contact_id=args.contact_id,
         contacts_path=args.contacts_path,
         fatigue_enabled=args.fatigue_enabled,

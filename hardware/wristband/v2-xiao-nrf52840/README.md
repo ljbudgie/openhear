@@ -19,8 +19,19 @@ XIAO nRF52840 Sense with a Seeed Grove DRV2605L Haptic Motor: the
 standalone ERM buzz test and the firmware boot double-tap were felt.
 Live BLE 3-byte packet delivery across all 9 sound classes + silence over
 Nordic UART RX (`6E400002-…`) was also verified: each pattern was felt and
-reported as distinct and recognisable. Live microphone-to-YAMNet companion
-audio streaming, LiPo runtime and wrist-case wear testing are **not yet
+reported as distinct and recognisable.
+
+Later on 17 Dec 2026, the full live chain was also verified on macOS
+ARM64 (Python 3.9, `bleak==0.22.3`, `sounddevice==0.5.1`, `numpy<2`):
+live microphone → local YAMNet (`ai-edge-litert==1.2.0` with the XNNPACK
+CPU delegate, `yamnet.tflite` + `stream/data/yamnet_class_map.csv`) →
+3-byte BLE packet → `OpenHear-v2` wristband streaming. YAMNet recognised
+Knock (92%), Speech (up to 98%), Music (89%), Dog/Bark (up to 92%),
+Telephone bell ringing (26%) and Doorbell (99%), and `Ctrl+C` shut the
+stream down cleanly into silence. All processing ran 100% locally, with
+zero audio leaving the device.
+
+LiPo battery runtime and wrist-case wear testing are **not yet
 verified**. Details and the macOS UF2 flash
 steps are in [`firmware/README.md`](firmware/README.md#hardware-bench-milestone-17-dec-2026).
 

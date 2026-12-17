@@ -14,7 +14,7 @@ import time
 from types import SimpleNamespace
 
 from accessibility import AccessProfile, get_access_profile, policy_config_for, scale_intensity
-from stream.ble_haptic import HapticPacket, OpenHearBLEClient
+from stream.ble_haptic import OPENHEAR_DEVICE_NAME, HapticPacket, OpenHearBLEClient
 from stream.haptic_mapper import HapticMapper
 from stream.haptic_packet import ramp_config_packet
 from stream.haptic_policy import HapticPolicy
@@ -164,7 +164,7 @@ async def _run_live(args) -> None:
         ear_strategy=args.ear_strategy,
     )
     classifier = YamnetClassifier(args.model, args.labels)
-    client = OpenHearBLEClient()
+    client = OpenHearBLEClient(device_name=getattr(args, "device_name", OPENHEAR_DEVICE_NAME))
     access_profile = _access_profile_from_args(args)
     phase2_session = Phase2TrainingSession() if args.phase2_target else None
     phase2_progress = Phase2ProgressStore(args.phase2_progress) if args.phase2_progress else None
@@ -327,6 +327,14 @@ def main() -> None:
         "--phase3-reaction-time-ms",
         type=float,
         help="Optional Phase 3 recall reaction time in milliseconds.",
+    )
+    parser.add_argument(
+        "--device-name",
+        default=OPENHEAR_DEVICE_NAME,
+        help=(
+            "BLE advertised name of the wristband to connect to "
+            f"(default: {OPENHEAR_DEVICE_NAME}; use OpenHear-v2 for the XIAO v2 firmware)."
+        ),
     )
     parser.add_argument(
         "--scan-timeout",

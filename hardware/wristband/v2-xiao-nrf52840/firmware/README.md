@@ -12,8 +12,10 @@ open-source **Adafruit DRV2605 Library** for ERM or LRA haptics.
 > coin actuator) on the bench. See
 > [Hardware bench milestone (17 Dec 2026)](#hardware-bench-milestone-17-dec-2026).
 > Live BLE 3-byte packet delivery for all 9 sound classes and silence
-> was verified on the bench. Live microphone-to-YAMNet companion audio
-> streaming is not yet verified.
+> was verified on the bench, and later the same day live
+> microphone → local YAMNet → `OpenHear-v2` streaming was verified from a
+> macOS ARM64 companion. LiPo runtime and wrist-case wear testing are not
+> yet verified.
 
 An optional standalone sketch (`openhear_v2_standalone.ino`) is
 **experimental**. It is not the shipped classifier and is not the
@@ -186,16 +188,41 @@ Optional next steps for power tuning:
   DRV2605L ERM board and reported as distinct and recognisable. This
   bench script looked up the device by the name `OpenHear-v2`.
 
+**Live macOS ARM64 YAMNet companion milestone (17 Dec 2026)**
+
+Later on 17 Dec 2026 the end-to-end live chain was verified: live
+microphone → local YAMNet (`ai-edge-litert==1.2.0` with the XNNPACK CPU
+delegate, using `yamnet.tflite` and `stream/data/yamnet_class_map.csv`)
+→ 3-byte BLE packet → `OpenHear-v2` wristband. The companion was a
+macOS ARM64 MacBook Air running Python 3.9, `bleak==0.22.3`,
+`sounddevice==0.5.1` and `numpy<2`. YAMNet recognised:
+
+| Sound | YAMNet label | Peak confidence |
+| --- | --- | --- |
+| Knock | Knock | 92% |
+| Speech | Speech | up to 98% |
+| Music | Music | 89% |
+| Dog | Dog / Bark | up to 92% |
+| Phone | Telephone bell ringing | 26% |
+| Doorbell | Doorbell | 99% |
+
+Stopping with `Ctrl+C` shut the stream down cleanly and silenced the
+motor. All classification ran 100% locally on the companion, with zero
+audio leaving the device.
+
+- Device name: the firmware advertises as `OpenHear-v2`, while
+  `stream/ble_haptic.py` defaults to `OpenHear`. `stream/wristband_runtime.py`
+  now accepts `--device-name OpenHear-v2`; without the flag it keeps the
+  default `OpenHear`, so existing setups are unchanged. Code that builds
+  `OpenHearBLEClient` directly can pass `device_name="OpenHear-v2"`.
+- LiteRT on macOS ARM64: pin `ai-edge-litert==1.2.0`. A newer macOS ARM64
+  wheel failed to import with a missing-library rpath error
+  (`Library not loaded: @rpath/libpywrap_litert_common.dylib`).
+
 **Not yet verified**
 
-- Live microphone-to-YAMNet companion audio streaming (classification of
-  real sound on the companion driving the wristband).
 - LiPo battery runtime.
 - Wrist-case wear testing.
-- Known follow-up: `stream/ble_haptic.py` discovers a peripheral named
-  exactly `OpenHear`, while this firmware advertises as `OpenHear-v2`.
-  Using `stream/ble_haptic.py` will need `device_name="OpenHear-v2"`
-  (or the names aligned).
 
 OpenHear is for environmental sound awareness only.
 

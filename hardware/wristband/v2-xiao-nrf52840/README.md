@@ -9,6 +9,18 @@ Licences: hardware **CERN-OHL-S-2.0**, code **MIT OR Apache-2.0**, docs **CC-BY-
 > `stream/haptic_mapper.py`. Classification runs on a companion device
 > (phone or laptop); this wristband is the haptic endpoint.
 
+## Hardware bench milestone (17 Dec 2026)
+
+The v2 firmware now uses **ArduinoBLE** and the **Nordic UART Service**
+(`6E400001-B5A3-F393-E0A9-E50E24DCCA9E`) used by the OpenHear companion in
+`stream/ble_haptic.py`, with `OPENHEAR_USE_LRA 0` for the Grove ERM coin
+motor. On 17 Dec 2026 it was compiled, flashed over UF2 and booted on a
+XIAO nRF52840 Sense with a Seeed Grove DRV2605L Haptic Motor: the
+standalone ERM buzz test and the firmware boot double-tap were felt.
+Live BLE packet streaming from the companion, LiPo runtime and wrist-case
+wear testing are **not yet verified**. Details and the macOS UF2 flash
+steps are in [`firmware/README.md`](firmware/README.md#hardware-bench-milestone-17-dec-2026).
+
 ## Folder layout
 
 ```text
@@ -22,8 +34,8 @@ hardware/wristband/v2-xiao-nrf52840/
 │   ├── README.md                      ←   pack overview
 │   └── stl/                           ←   pre-oriented case + lid STLs
 ├── firmware/
-│   ├── openhear_v2_xiao_nrf52840.ino  ← Arduino + NimBLE, DRV2605L, sleep
-│   └── README.md                      ← toolchain, GATT contract, Zephyr alt
+│   ├── openhear_v2_xiao_nrf52840.ino  ← Arduino + ArduinoBLE, DRV2605L
+│   └── README.md                      ← toolchain, GATT contract, bench milestone
 └── kicad/
     └── xiao_carrier_v2.md             ← optional open carrier-board notes
 ```
@@ -43,7 +55,7 @@ not yet in the repo** and the perfect minimal upgrade from the micro:bit v2:
 |-|--------------------------|--------------------------------------|
 | SoC          | Nordic nRF52833 | **Nordic nRF52840** – direct evolution |
 | Footprint    | 51 × 42 mm board | **20 × 17.5 mm** module – fits a 44 × 38 mm wrist case |
-| BLE          | BLE 5.0          | **BLE 5.x**, NimBLE / Bluefruit / Zephyr-ready |
+| BLE          | BLE 5.0          | **BLE 5.x**, ArduinoBLE / Zephyr-ready |
 | Charging     | external          | **onboard LiPo charger** (BQ25101) |
 | Mic / IMU    | external          | **onboard PDM mic + IMU** on Sense variant |
 | Power        | good              | **excellent** low-power sleep, ideal for all-day wear |
@@ -65,9 +77,9 @@ binary, cloud service, or vendor-locked tool.
 3. **Lower power** – nRF52840 in event-driven sleep (`__WFE`/`__SEV`),
    DRV2605 in standby after every effect, BLE TX capped at −12 dBm.
    Targets all-day wear on a 300–500 mAh LiPo (e.g. LP502535).
-4. **Zero lock-in** – Arduino + **NimBLE** is the default path;
-   **Bluefruit** and **Zephyr** alternatives are documented and use the
-   same characteristic UUIDs and the same 3-byte packet.
+4. **Zero lock-in** – Arduino + **ArduinoBLE** is the default path
+   (bench-verified on 17 Dec 2026); a **Zephyr** alternative is documented
+   and uses the same 3-byte packet.
 5. **No-solder buildable** – the recommended kit pairs the XIAO with the
    Seeed Expansion Board Base + Adafruit DRV2605L STEMMA QT + pre-wired
    LRA + Grove cable + LiPo. Drop in any community-parametric

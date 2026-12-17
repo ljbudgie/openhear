@@ -17,8 +17,11 @@ The v2 firmware now uses **ArduinoBLE** and the **Nordic UART Service**
 motor. On 17 Dec 2026 it was compiled, flashed over UF2 and booted on a
 XIAO nRF52840 Sense with a Seeed Grove DRV2605L Haptic Motor: the
 standalone ERM buzz test and the firmware boot double-tap were felt.
-Live BLE packet streaming from the companion, LiPo runtime and wrist-case
-wear testing are **not yet verified**. Details and the macOS UF2 flash
+Live BLE 3-byte packet delivery across all 9 sound classes + silence over
+Nordic UART RX (`6E400002-…`) was also verified: each pattern was felt and
+reported as distinct and recognisable. Live microphone-to-YAMNet companion
+audio streaming, LiPo runtime and wrist-case wear testing are **not yet
+verified**. Details and the macOS UF2 flash
 steps are in [`firmware/README.md`](firmware/README.md#hardware-bench-milestone-17-dec-2026).
 
 ## Folder layout

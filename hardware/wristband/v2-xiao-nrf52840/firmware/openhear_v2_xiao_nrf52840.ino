@@ -8,8 +8,9 @@
 //
 // Hardware-verified on 17 Dec 2026: XIAO nRF52840 Sense + Seeed Grove
 // DRV2605L Haptic Motor (ERM coin actuator). Boot double-tap vibration and
-// BLE advertising init confirmed. Live BLE packet streaming from the
-// companion has NOT yet been verified end to end.
+// BLE advertising init confirmed, and live BLE 3-byte packet delivery for
+// all 9 sound classes + silence over Nordic UART RX confirmed. Live
+// microphone-to-YAMNet companion audio streaming has NOT yet been verified.
 //
 // CONTRACT WITH THE REST OF THE OPENHEAR STACK (DO NOT CHANGE):
 //   - Same 3-byte BLE haptic packet  [sound_class_id, intensity, pattern_id]

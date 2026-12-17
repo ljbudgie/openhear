@@ -11,7 +11,9 @@ open-source **Adafruit DRV2605 Library** for ERM or LRA haptics.
 > XIAO nRF52840 Sense driving a Seeed Grove DRV2605L Haptic Motor (ERM
 > coin actuator) on the bench. See
 > [Hardware bench milestone (17 Dec 2026)](#hardware-bench-milestone-17-dec-2026).
-> Live BLE packet streaming from the companion is not yet verified.
+> Live BLE 3-byte packet delivery for all 9 sound classes and silence
+> was verified on the bench. Live microphone-to-YAMNet companion audio
+> streaming is not yet verified.
 
 An optional standalone sketch (`openhear_v2_standalone.ino`) is
 **experimental**. It is not the shipped classifier and is not the
@@ -174,18 +176,26 @@ Optional next steps for power tuning:
   bench.
 - Full OpenHear v2 firmware: boot double-tap vibration felt, and BLE
   advertising initialised (`BLE.begin()` path in `setup()`).
+- Live BLE 3-byte packet delivery across all 9 sound classes + silence
+  over Nordic UART RX (`6E400002-B5A3-F393-E0A9-E50E24DCCA9E`). A MacBook
+  Air running `bleak==0.22.3` discovered `OpenHear-v2` over BLE,
+  connected, and wrote packets `[class_id, 180, 1]` with GATT write
+  confirmation (`response=True`) for `1` voice, `2` doorbell, `3` alarm,
+  `4` dog, `5` traffic, `6` media, `7` knock, `8` baby_cry and `9` phone,
+  then `0` silence, 2.5 s apart. Each pattern was felt on the Grove
+  DRV2605L ERM board and reported as distinct and recognisable. This
+  bench script looked up the device by the name `OpenHear-v2`.
 
 **Not yet verified**
 
-- Live end-to-end BLE packet streaming from the companion app or script
-  to the wristband (so none of the per-class patterns has yet been felt
-  over BLE).
+- Live microphone-to-YAMNet companion audio streaming (classification of
+  real sound on the companion driving the wristband).
 - LiPo battery runtime.
-- Known follow-up for the BLE test: `stream/ble_haptic.py` discovers a
-  peripheral named exactly `OpenHear`, while this firmware advertises as
-  `OpenHear-v2`. The end-to-end test will need to pass
-  `device_name="OpenHear-v2"` (or align the names).
 - Wrist-case wear testing.
+- Known follow-up: `stream/ble_haptic.py` discovers a peripheral named
+  exactly `OpenHear`, while this firmware advertises as `OpenHear-v2`.
+  Using `stream/ble_haptic.py` will need `device_name="OpenHear-v2"`
+  (or the names aligned).
 
 OpenHear is for environmental sound awareness only.
 

@@ -4,8 +4,16 @@ Licence: MIT OR Apache-2.0 (matches v1).
 
 This folder contains the **primary firmware path for v2**: an Arduino sketch
 targeting the Seeed Studio **XIAO nRF52840** / **XIAO nRF52840 Sense** using
-the open-source **NimBLE-Arduino** stack and the open-source
-**Adafruit DRV2605 Library** for LRA haptics.
+the open-source **ArduinoBLE** library (mbed nRF52 BLE stack) and the
+open-source **Adafruit DRV2605 Library** for ERM or LRA haptics.
+
+> **Status (17 Dec 2026):** this sketch was compiled and flashed to a
+> XIAO nRF52840 Sense driving a Seeed Grove DRV2605L Haptic Motor (ERM
+> coin actuator) on the bench. See
+> [Hardware bench milestone (17 Dec 2026)](#hardware-bench-milestone-17-dec-2026).
+> Live BLE 3-byte packet delivery for all 9 sound classes and silence
+> was verified on the bench. Live microphone-to-YAMNet companion audio
+> streaming is not yet verified.
 
 An optional standalone sketch (`openhear_v2_standalone.ino`) is
 **experimental**. It is not the shipped classifier and is not the
@@ -31,25 +39,75 @@ with the same packet and the canonical 10-class IDs in
 3. *Boards Manager* → install **Seeed nRF52 mbed-enabled Boards**.
 4. *Tools → Board* → **XIAO nRF52840 Sense (mbed-enabled)**.
 5. *Library Manager* → install:
-   - **NimBLE-Arduino** (h2zero) ≥ 1.4
-   - **Adafruit DRV2605 Library** ≥ 1.2
-   - **Adafruit BusIO** (auto pulled)
+   - **ArduinoBLE** (verified with 2.1.1)
+   - **Adafruit DRV2605 Library** (verified with 1.2.4)
+   - **Adafruit BusIO** (auto pulled; verified with 1.17.4)
 6. Open `openhear_v2_xiao_nrf52840.ino`, select the right serial port, click *Upload*.
-7. First boot advertises as `OpenHear-v2`. Connect with the same companion
-   app/script that talks to v1; the UUIDs are unchanged.
+   If the serial upload times out on macOS, use the
+   [UF2 flash path](#flashing-on-macos-uf2-drag-and-drop) below.
+7. First boot plays a short double-tap vibration and advertises as
+   `OpenHear-v2` on the Nordic UART Service used by the OpenHear companion
+   (`stream/ble_haptic.py`).
 
-### Optional: Bluefruit nRF52 stack
-Define `OPENHEAR_USE_BLUEFRUIT` (and undefine `OPENHEAR_USE_NIMBLE`) at the
-top of the sketch and install **Adafruit Bluefruit nRF52 Libraries**. The
-characteristic UUIDs and packet format are identical.
+Verified board package: **Seeed nRF52 mbed-enabled Boards**
+(`Seeeduino:mbed`) 2.9.3. Verified build size: 331,592 bytes flash (40 %)
+and 71,696 bytes RAM (30 %).
 
-## BLE GATT contract (do **not** change)
+With `arduino-cli` the same build is:
+
+```bash
+arduino-cli core install Seeeduino:mbed
+arduino-cli lib install ArduinoBLE "Adafruit DRV2605 Library"
+arduino-cli compile --fqbn Seeeduino:mbed:xiaonRF52840Sense --output-dir build .
+```
+
+### Actuator type: `OPENHEAR_USE_LRA`
+
+```cpp
+#define OPENHEAR_USE_LRA 0   // 0 = ERM (default), 1 = LRA
+```
+
+- `0` (default, bench-verified): ERM. Selects DRV2605 library 1 and
+  `useERM()`. Matches the Seeed Grove DRV2605L Haptic Motor (ERM coin
+  actuator).
+- `1`: LRA. Selects DRV2605 library 6 and `useLRA()`. Not yet verified on
+  hardware.
+
+### Flashing on macOS (UF2 drag-and-drop)
+
+On macOS the serial DFU upload used by the Seeed mbed core can fail with
+`No data received on serial port. Not able to proceed.` The UF2 bootloader
+drive avoids this:
+
+1. Compile the sketch so a `.hex` is produced (for example into `build/`
+   with `--output-dir`).
+2. Double-tap the tiny reset button next to the USB-C port. A drive named
+   `XIAO-SENSE` mounts.
+3. Convert the `.hex` to `.uf2` and copy it onto the drive:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/microsoft/uf2/master/utils/uf2conv.py -o /tmp/uf2conv.py
+   curl -fsSL https://raw.githubusercontent.com/microsoft/uf2/master/utils/uf2families.json -o /tmp/uf2families.json
+   python3 /tmp/uf2conv.py -f 0xADA52840 -c -o /tmp/openhear_v2.uf2 build/openhear_v2_xiao_nrf52840.ino.hex
+   cp /tmp/openhear_v2.uf2 /Volumes/XIAO-SENSE/
+   ```
+
+4. The drive disconnects and the board reboots into the new firmware
+   (macOS may show a "Disk Not Ejected Properly" notice; that is expected).
+
+## BLE GATT contract
+
+The firmware exposes the **Nordic UART Service**, matching the OpenHear
+companion in `stream/ble_haptic.py`.
 
 | Service / Characteristic | UUID | Direction | Payload |
 |---|---|---|---|
-| OpenHear Haptic Service | `6f68656172-0000-1000-8000-00805f9b34fb` | – | – |
-| Packet characteristic   | `6f68656172-0001-1000-8000-00805f9b34fb` | Write / Write-No-Response | **3 bytes**: `[sound_class_id, intensity, pattern_id]` |
-| Config characteristic   | `6f68656172-0002-1000-8000-00805f9b34fb` | Write | `[actuator_count, intensity_cap]` |
+| Nordic UART Service | `6E400001-B5A3-F393-E0A9-E50E24DCCA9E` | – | – |
+| RX characteristic   | `6E400002-B5A3-F393-E0A9-E50E24DCCA9E` | Write / Write-No-Response | **3 bytes**: `[sound_class_id, intensity, pattern_id]` |
+| TX characteristic   | `6E400003-B5A3-F393-E0A9-E50E24DCCA9E` | Notify | reserved for messages back to the companion |
+
+The earlier `6f68656172-…` OpenHear service and config characteristic are no
+longer used by this sketch. The 3-byte packet format is unchanged.
 
 `sound_class_id` ∈ `0..9` matches the canonical class IDs in
 `stream/haptic_mapper.py` (0 is silence and must produce no vibration).
@@ -84,22 +142,62 @@ firmware download required). Swap freely without touching the BLE contract.
 
 The sketch follows three rules to hit an all-day target on a 300–500 mAh cell:
 
-1. **DRV2605 standby after every effect.** `g_drv.stop()` is called on the
-   silence packet and after the idle timer.
-2. **`__WFE()` / `__SEV()` loop** when no BLE write has arrived for
-   `IDLE_SLEEP_AFTER_MS` (8 s default). The nRF52840 BLE radio keeps
-   advertising/listening in low-duty cycle.
-3. **TX power capped to −12 dBm** (`NimBLEDevice::setPower(-12)` on
-   nRF52, or `Bluefruit.setTxPower(-12)`). Companion is at arm’s length;
-   full +4 dBm is wasted current.
+1. **DRV2605 standby when idle.** `g_drv.stop()` is called on the
+   silence packet and after the idle timer (`IDLE_STOP_AFTER_MS`, 8 s
+   default).
+
+The previous NimBLE version of this sketch also used a `__WFE()` /
+`__SEV()` wait and capped TX power at −12 dBm. Neither is implemented in
+the current `ArduinoBLE` sketch, so the all-day battery target is not yet
+supported by firmware measurements. LiPo runtime has not been measured.
 
 Optional next steps for power tuning:
 
-- Disable USB CDC in production builds (`Serial` calls are already absent).
+- Disable USB CDC in production builds (the current sketch keeps USB Serial for the optional bench trigger).
 - Lower advertising interval to 200 ms once paired.
 - Move PDM mic capture (XIAO Sense) to event-driven mode; the v2 firmware
   does **not** stream audio – classification still happens on the phone or
   companion edge device, matching the existing OpenHear architecture.
+
+## Hardware bench milestone (17 Dec 2026)
+
+**Verified on hardware**
+
+- Hardware: Seeed Studio **XIAO nRF52840 Sense** + Seeed **Grove DRV2605L
+  Haptic Motor** (ERM coin actuator), wired with Grove-to-female jumpers:
+  `GND` → GND, `3V3` → VIN, `D4` → SDA, `D5` → SCL.
+- Build: compiled cleanly with `arduino-cli` using
+  `Seeeduino:mbed@2.9.3`, `ArduinoBLE@2.1.1`,
+  `Adafruit DRV2605 Library@1.2.4` and `Adafruit BusIO@1.17.4`.
+  Size: 331,592 bytes flash (40 %), 71,696 bytes RAM (30 %).
+- Flash: via UF2 (`uf2conv.py -f 0xADA52840`) copied to the
+  `XIAO-SENSE` drive on macOS, bypassing the macOS serial-DFU timeout.
+- Standalone ERM buzz test (DRV2605L ROM effect 47 every 2 s) felt on the
+  bench.
+- Full OpenHear v2 firmware: boot double-tap vibration felt, and BLE
+  advertising initialised (`BLE.begin()` path in `setup()`).
+- Live BLE 3-byte packet delivery across all 9 sound classes + silence
+  over Nordic UART RX (`6E400002-B5A3-F393-E0A9-E50E24DCCA9E`). A MacBook
+  Air running `bleak==0.22.3` discovered `OpenHear-v2` over BLE,
+  connected, and wrote packets `[class_id, 180, 1]` with GATT write
+  confirmation (`response=True`) for `1` voice, `2` doorbell, `3` alarm,
+  `4` dog, `5` traffic, `6` media, `7` knock, `8` baby_cry and `9` phone,
+  then `0` silence, 2.5 s apart. Each pattern was felt on the Grove
+  DRV2605L ERM board and reported as distinct and recognisable. This
+  bench script looked up the device by the name `OpenHear-v2`.
+
+**Not yet verified**
+
+- Live microphone-to-YAMNet companion audio streaming (classification of
+  real sound on the companion driving the wristband).
+- LiPo battery runtime.
+- Wrist-case wear testing.
+- Known follow-up: `stream/ble_haptic.py` discovers a peripheral named
+  exactly `OpenHear`, while this firmware advertises as `OpenHear-v2`.
+  Using `stream/ble_haptic.py` will need `device_name="OpenHear-v2"`
+  (or the names aligned).
+
+OpenHear is for environmental sound awareness only.
 
 ## Zephyr alternative (advanced)
 
@@ -107,8 +205,8 @@ For builders on the **nRF Connect SDK** / **Zephyr** path:
 
 - Board target: `xiao_ble` (Zephyr ships an official board definition for
   the XIAO nRF52840 Sense as of NCS ≥ 2.5).
-- Use `samples/bluetooth/peripheral` as a template; add a single GATT
-  primary service with the two UUIDs above and a write callback that calls
+- Use `samples/bluetooth/peripheral` as a template; add the Nordic UART Service
+  with the UUIDs above and a write callback that calls
   the same `render_packet()` logic.
 - Drive the DRV2605L with `drivers/i2c` + the open-source
   `zephyr/drivers/sensor/drv2605` register definitions (or port the

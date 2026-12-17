@@ -347,8 +347,9 @@ def test_run_live_processes_one_frame_and_disconnects(audiogram_path, monkeypatc
     class _FakeBLEClient(_StubBleClient):
         instances = []
 
-        def __init__(self):
+        def __init__(self, **kwargs):
             super().__init__()
+            self.kwargs = kwargs
             self.connected = False
             self.disconnected = False
             self.__class__.instances.append(self)

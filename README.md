@@ -75,6 +75,7 @@ The repository also contains exploratory architecture notes on longer-term ideas
 - [Exploratory notes](#exploratory-notes)
 - [Getting started — three paths](#getting-started--three-paths)
 - [Roadmap](#roadmap)
+- [Architecture decision: two-track simplification](docs/adr/ADR-0001-two-track-simplification.md)
 - [Contributing](#contributing)
 - [Legal](#legal)
 - [Author](#author)
@@ -182,6 +183,8 @@ See [START_HERE.md](START_HERE.md).
 ## Roadmap
 
 See [docs/roadmap.md](docs/roadmap.md).
+
+Current direction: [ADR-0001, two-track simplification](docs/adr/ADR-0001-two-track-simplification.md) (19 December 2026). The primary track is a zero-hardware iPhone + Apple Watch app, and the second is one open-hardware reference wristband.
 
 ---
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import pytest
+
 from stream.haptic_packet import encode_packet
 from stream.haptic_policy import (
     PRIORITY,
@@ -125,3 +127,55 @@ def test_packet_for_returns_none_when_not_firing():
     decision = p.decide(_Sound("doorbell", 0.9), now_ms=100)  # suppressed
     assert decision.should_fire is False
     assert packet_for(decision, lambda *a, **k: (0, 0, 0)) is None
+
+
+# ── All nine canonical classes are actionable ───────────────────────────────
+
+NINE_CLASSES = (
+    "voice",
+    "doorbell",
+    "alarm",
+    "dog",
+    "traffic",
+    "media",
+    "knock",
+    "baby_cry",
+    "phone",
+)
+
+
+@pytest.mark.parametrize("sound_key", NINE_CLASSES)
+def test_every_canonical_class_can_fire(sound_key):
+    d = _policy().decide(_Sound(sound_key, 0.95), now_ms=0)
+    assert d.should_fire is True, sound_key
+    assert d.reason == "fire"
+    assert priority_of(sound_key) > 0
+
+
+def test_silence_stays_priority_zero():
+    assert priority_of("silence") == 0
+
+
+def test_only_alarm_is_safety_priority():
+    assert [k for k, v in PRIORITY.items() if v >= SAFETY_PRIORITY] == ["alarm"]
+
+
+def test_added_classes_keep_priority_order():
+    assert PRIORITY["alarm"] > PRIORITY["baby_cry"] > PRIORITY["doorbell"]
+    assert PRIORITY["doorbell"] > PRIORITY["knock"] > PRIORITY["voice"]
+    assert PRIORITY["voice"] > PRIORITY["phone"] > PRIORITY["dog"]
+
+
+@pytest.mark.parametrize(
+    ("sound_key", "window_ms"),
+    [("knock", 1200.0), ("baby_cry", 2500.0), ("phone", 2000.0)],
+)
+def test_added_classes_have_their_own_quiet_window(sound_key, window_ms):
+    policy = _policy()
+    assert policy.config.refractory_for(sound_key) == window_ms
+    assert policy.decide(_Sound(sound_key, 0.95), now_ms=0).should_fire is True
+    again = policy.decide(_Sound(sound_key, 0.95), now_ms=window_ms - 1)
+    assert again.should_fire is False
+    assert again.reason == "refractory"
+    later = policy.decide(_Sound(sound_key, 0.95), now_ms=window_ms)
+    assert later.should_fire is True

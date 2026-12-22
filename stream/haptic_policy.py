@@ -54,8 +54,11 @@ PRIORITY: dict[str, int] = {
     "media": 20,
     "traffic": 30,
     "dog": 40,
+    "phone": 50,
     "voice": 60,
+    "knock": 65,
     "doorbell": 70,
+    "baby_cry": 80,
     "alarm": 100,
 }
 
@@ -70,6 +73,9 @@ _DEFAULT_REFRACTORY_MS: dict[str, float] = {
     "doorbell": 1200.0,
     "voice": 1000.0,
     "dog": 1500.0,
+    "phone": 2000.0,
+    "knock": 1200.0,
+    "baby_cry": 2500.0,
     "traffic": 2000.0,
     "media": 3000.0,
 }

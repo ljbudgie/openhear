@@ -5,44 +5,58 @@ classifier and not the primary v2 firmware path. The recommended v2 path
 classifies on a companion device and uses `openhear_v2_xiao_nrf52840.ino`
 as the haptic endpoint.
 
-**Wear it. It listens. It vibrates. Nothing else required.**
+OpenHear is for **environmental sound awareness** only. It is not a hearing
+aid, not a medical device and not a safety alarm. It can miss a sound and
+it can react to a sound that is not there, so it must not be relied on for
+smoke, fire, carbon monoxide, a baby, or any other safety need.
 
-This guide gets the wristband running completely on its own — no phone,
-no app, no Bluetooth needed for normal use. The microphone, classifier,
-and haptic drivers all run on the wristband itself.
+**Status:** this sketch cannot be built from the repository as it stands.
+It includes an Edge Impulse model library
+(`openhear-classifier_inferencing.h`) that is not committed, and no model
+has been trained for it. It has not been compiled, flashed or tested on a
+wrist.
+
+This guide describes the experiment of running the microphone, a small
+classifier and the haptic drivers on the wristband itself, without a phone,
+app or Bluetooth connection for normal use.
 
 ---
 
-## What you gain that average hearing doesn't give you
+## What this experiment tries to do
 
-The wristband adds a second sensory channel — haptic — that works in
-parallel with whatever residual hearing you have. Unlike ears:
+The wristband turns some environmental sounds into vibration patterns on
+the wrist, as an extra cue that the wearer can choose to use:
 
-- **It works when you're asleep** (smoke alarm at 3am with aids out).
-- **It can't be masked by loud music or conversation** — haptics still fire.
-- **It encodes direction as texture** — alarm alternates left/right motors so
-  you know to scan; vehicle fires the left motor only (UK road side).
-- **Seek mode** — flick your wrist sharply, then rotate toward a sound.
-  The wristband tells you when you're facing it. No second mic required.
-- **Audiogram-weighted intensity** — the sounds you've lost the most are
-  felt the hardest. It's calibrated to your specific loss, not generic.
+- **Different patterns for different sounds** — each class has its own
+  pattern, so sounds can be told apart by feel.
+- **Motor choice as a cue** — alarm alternates left and right motors;
+  vehicle fires the left motor only. This is a design choice to tell
+  patterns apart, not a measurement of where a sound comes from.
+- **Seek mode** — an experimental gesture mode: flick your wrist sharply,
+  then rotate. It looks for a rise in microphone level as you turn.
+- **Per-class intensity table** — each class has its own vibration strength
+  in a fixed table. The table is scaled from one example audiogram, as a
+  personal starting point chosen by the wearer. It does not compensate for
+  hearing, and it is not a fitting.
 
 ---
 
 ## How it works (plain English)
 
 ```
-  Microphone  →  Classifier  →  Audiogram table  →  Spatial haptics
-  (on wrist)     (on wrist)      (baked in)          (left + right motor)
+  Microphone  →  Classifier  →  Intensity table  →  Haptic patterns
+  (on wrist)     (on wrist)      (per class)         (left + right motor)
 ```
 
 1. The onboard PDM microphone listens continuously.
 2. A tiny AI model (trained in ~20 minutes, runs locally on the chip)
    recognises what it hears from **10 categories**.
-3. Your audiogram (from burgess_2021.json) is baked into the firmware as
-   a table. Sounds you've lost the most hearing at hit harder.
+3. A fixed per-class intensity table in the firmware sets the vibration
+   strength. Its values are scaled from one example audiogram
+   (burgess_2021.json) and can be changed and re-flashed.
 4. Two DRV2605L drivers fire the left and right LRA motors independently
-   with patterns that encode what the sound is and roughly where.
+   with a pattern for each sound class. The verified v2 bench build uses a
+   single Grove DRV2605L with an ERM coin motor.
 
 ---
 
@@ -130,7 +144,7 @@ Ambient and silence produce nothing.
 
 ---
 
-## Step 4 — Seek mode (finding where a sound is coming from)
+## Step 4 — Seek mode (experimental, untested)
 
 When you want to locate a sound:
 
@@ -142,9 +156,10 @@ When you want to locate a sound:
    **two quick double-taps** on both motors: you're facing the source.
 4. Seek mode runs for 5 seconds then exits automatically.
 
-This works because an omnidirectional mic still picks up slightly more
-signal once your body stops blocking the wavefront. The IMU tracks that
-you're rotating rather than just moving, which reduces false triggers.
+The idea is that an omnidirectional mic may pick up slightly more signal
+once your body stops blocking the sound, and that the IMU can tell
+rotation from other movement. This has not been tested, and it may not
+give a reliable direction. Treat seek mode as an experiment only.
 
 ---
 
@@ -164,10 +179,11 @@ present, it runs single-motor mode with no config changes needed.
 
 ---
 
-## Updating your audiogram
+## Changing the intensity table
 
-The intensity table in `openhear_v2_standalone.ino` is set for Lewis's
-burgess_2021.json audiogram. To recalculate for a different person:
+The intensity table in `openhear_v2_standalone.ino` is scaled from one
+example audiogram, burgess_2021.json, as a personal starting point. It is
+not hearing compensation. To recalculate it:
 
 For each sound class, average the hearing loss (dB HL) across the
 frequencies that class mainly occupies, then apply:
@@ -207,11 +223,14 @@ Re-flash.
 
 ## Battery life estimate
 
-On a 400 mAh LiPo (LP502535) with dual motors and IMU running:
-**10–15 hours** typical. Seek mode adds negligible drain (IMU polling
-is ~0.9mA at 52Hz). Charge overnight via USB-C.
+On a 400 mAh LiPo (LP502535) with dual motors and IMU running, the earlier
+estimate was **10–15 hours**. This has **not been measured**, and neither
+has the current drawn by the microphone or the classifier. Treat it as
+unverified until the bench current procedure (`BENCH_CURRENT_PROCEDURE.md`)
+has been run.
 
 ---
 
 *OpenHear v2 Standalone — Licence: MIT OR Apache-2.0 (firmware),
-CC-BY-SA-4.0 (docs). Not a certified medical device.*
+CC-BY-SA-4.0 (docs). Experimental. For environmental sound awareness only:
+not a hearing aid, not a medical device and not a safety alarm.*

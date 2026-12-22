@@ -8,10 +8,22 @@ import Foundation
 //
 // The labels are the identifiers of Apple's built-in classifier
 // (SNClassifierIdentifier.version1). The pattern ids are the same as the
-// firmware: 2 doorbell, 3 alarm, 7 knock, 8 baby crying. The firmware's own
-// keyword table is in stream/sound_classifier.py (siren and smoke detector and
-// fire alarm map to alarm; knock to knock; doorbell to doorbell; baby cry to
-// baby_cry), and its 0.6 minimum confidence is in stream/haptic_policy.py.
+// firmware: 1 voice, 2 doorbell, 3 alarm, 4 dog, 5 traffic, 6 media,
+// 7 knock, 8 baby crying, 9 phone. The firmware's own keyword table is in
+// stream/sound_classifier.py, and its 0.6 minimum confidence is in
+// stream/haptic_policy.py.
+//
+// The new classes follow the Mac mapping where Apple's classifier has a
+// matching label:
+//   voice   <- speech                        (Mac: "speech" and similar)
+//   dog     <- dog, dog_bark, dog_bow_wow, dog_howl
+//   traffic <- car_horn, air_horn, reverse_beeps, vehicle_skidding, train_horn
+//              (the Mac traffic allowlist is horns, reversing beeps, skidding,
+//              tyre squeal and train horn; Apple has no "tyre squeal" label)
+//   media   <- music                         (Apple has no television or radio label)
+//   phone   <- telephone_bell_ringing, ringtone
+// Apple's plain "telephone" label is left out because it may cover dialling
+// and other telephone sounds, which the Mac mapping excludes for DTMF.
 
 /// One thing the phone listens for.
 struct ListenRule: Hashable {
@@ -64,6 +76,42 @@ enum ListeningRules {
             minConfidence: minConfidence,
             cooldownSeconds: 2,
             priority: 50
+        ),
+        ListenRule(
+            patternId: 9,
+            labels: ["telephone_bell_ringing", "ringtone"],
+            minConfidence: minConfidence,
+            cooldownSeconds: 2,
+            priority: 45
+        ),
+        ListenRule(
+            patternId: 4,
+            labels: ["dog", "dog_bark", "dog_bow_wow", "dog_howl"],
+            minConfidence: minConfidence,
+            cooldownSeconds: 1.5,
+            priority: 40
+        ),
+        ListenRule(
+            patternId: 1,
+            labels: ["speech"],
+            minConfidence: minConfidence,
+            // Speech carries on, so it is spaced out more than a knock.
+            cooldownSeconds: 3,
+            priority: 35
+        ),
+        ListenRule(
+            patternId: 5,
+            labels: ["car_horn", "air_horn", "reverse_beeps", "vehicle_skidding", "train_horn"],
+            minConfidence: minConfidence,
+            cooldownSeconds: 2,
+            priority: 30
+        ),
+        ListenRule(
+            patternId: 6,
+            labels: ["music"],
+            minConfidence: minConfidence,
+            cooldownSeconds: 3,
+            priority: 20
         ),
     ]
 
@@ -193,10 +241,15 @@ struct BuzzPlan: Equatable {
 
     static func plan(forPatternId id: Int) -> BuzzPlan? {
         switch id {
+        case 1: return BuzzPlan(count: 1, spacingMs: 700)  // someone speaking: one buzz
         case 7: return BuzzPlan(count: 2, spacingMs: 700)  // knock
         case 2: return BuzzPlan(count: 3, spacingMs: 700)  // doorbell
         case 8: return BuzzPlan(count: 4, spacingMs: 700)  // baby crying
+        case 9: return BuzzPlan(count: 5, spacingMs: 700)  // phone ringing
         case 3: return BuzzPlan(count: 6, spacingMs: 500)  // alarm: longest and fastest
+        case 4: return BuzzPlan(count: 2, spacingMs: 900)  // dog barking: two slower buzzes
+        case 5: return BuzzPlan(count: 1, spacingMs: 900)  // vehicle warning: one buzz, longer gap
+        case 6: return BuzzPlan(count: 2, spacingMs: 1000) // music or TV: two slow buzzes
         default: return nil
         }
     }

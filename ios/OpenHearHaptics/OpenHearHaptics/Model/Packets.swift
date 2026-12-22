@@ -3,7 +3,10 @@ import Foundation
 // The OpenHear wristband packet format, matching stream/haptic_packet.py and
 // wristband/openhear_firmware.py:
 //
-//   [sound class id, intensity 0-255, pattern id]
+//   [sound class id, intensity 0-180, pattern id]
+//
+// The intensity byte could hold up to 255, but the app never sends more than
+// 180, the cap in the v2 firmware (see WristbandIntensity).
 //
 // Onset ramp control packet: [255, ramp_ms / 2, 1].
 

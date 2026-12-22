@@ -30,10 +30,18 @@ struct HapticTuning: Equatable, Codable {
     }
 }
 
-/// Wristband drive strength, 0 to 255, as in the 3-byte packet.
+/// Vibration strength, 0 to 180.
+///
+/// The packet byte can hold 0 to 255, but the v2 XIAO firmware caps intensity
+/// at 180 (MAX_INTENSITY in openhear_v2_xiao_nrf52840.ino). Anything above 180
+/// would feel the same on the wristband, so the app stops at 180 and the
+/// setting means what it says. The default is 180, the strength used on the
+/// verified Mac bench run of 17 December 2026.
 enum WristbandIntensity {
-    static let range = 0...255
-    static let defaultValue = 200
+    static let range = 0...180
+    /// The firmware cap, MAX_INTENSITY.
+    static let maxValue = 180
+    static let defaultValue = 180
 
     static func clamped(_ value: Int) -> Int {
         min(range.upperBound, max(range.lowerBound, value))

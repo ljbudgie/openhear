@@ -23,7 +23,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>OpenHear listens through the microphone while you have it switched on, so it can tell you about knocks, doorbells, alarms and a crying baby by vibrating. The sound is checked on your iPhone and then thrown away. It is never saved or sent anywhere.</string>
+	<string>OpenHear listens through the microphone while you have it switched on, so it can tell you about sounds such as knocks, doorbells, alarms, a crying baby, speech, a dog barking, a vehicle horn, music and a ringing phone by vibrating. The sound is checked on your iPhone and then thrown away. It is never saved or sent anywhere.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>OpenHear connects to your wristband to play sound patterns on it.</string>
 	<key>UIBackgroundModes</key>

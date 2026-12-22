@@ -4,7 +4,7 @@ OpenHear Haptics lets you feel the nine OpenHear wristband vibration patterns on
 
 It is for environmental sound awareness only. It is not a hearing aid and not a medical device. It plays and teaches the patterns, and it has an always-on listening mode that turns a few meaningful sounds into those vibrations (see "Always-on listening" below).
 
-The "Vehicle warning" pattern is a practice pattern only. It is not a safety feature and must not be relied on to warn of a vehicle.
+The "Vehicle warning" pattern is for awareness only. It is not a safety feature and must not be relied on to warn of a vehicle.
 
 ## Status
 
@@ -21,13 +21,20 @@ The **Listen** screen has one switch, "Listen for sounds". When it is on, the iP
 | `smoke_detector` | Smoke or fire alarm | 3 Alarm |
 | `siren`, `police_siren`, `ambulance_siren`, `fire_engine_siren`, `civil_defense_siren` | Siren | 3 Alarm |
 | `baby_crying` | Baby crying | 8 Baby crying |
+| `telephone_bell_ringing`, `ringtone` | Phone ringing | 9 Phone ringing |
+| `dog`, `dog_bark`, `dog_bow_wow`, `dog_howl` | Dog barking | 4 Dog barking |
+| `speech` | Someone speaking | 1 Someone speaking |
+| `car_horn`, `air_horn`, `reverse_beeps`, `vehicle_skidding`, `train_horn` | Vehicle warning | 5 Vehicle warning |
+| `music` | Music or TV | 6 Music or TV |
 
-Apple's classifier has no label called "fire alarm" or "door knock". `smoke_detector` is its label for smoke and fire alarms, and `knock` is its label for knocking. The firmware's own keyword table (`stream/sound_classifier.py`) maps the same sounds to the same patterns, and uses the same 0.6 minimum confidence. Everything else the classifier can hear (speech, music, a dog, a slammed door and about 290 other sounds) is ignored.
+Apple's classifier has no label called "fire alarm" or "door knock". `smoke_detector` is its label for smoke and fire alarms, and `knock` is its label for knocking. The firmware's own keyword table (`stream/sound_classifier.py`) maps the same sounds to the same patterns, and uses the same 0.6 minimum confidence. Everything else the classifier can hear (a slammed door, typing and about 280 other sounds) is ignored.
+
+The five extra classes follow the Mac mapping in `stream/sound_classifier.py` where Apple's classifier has a matching label. Apple has no "tyre squeal", "television" or "radio" label, so traffic here means horns, reversing beeps, skidding and a train horn, and media means music. Apple's plain `telephone` label is left out, because it may include dialling, which the Mac mapping excludes. "Vehicle warning" is awareness only, not a safety feature.
 
 How it works:
 
 1. `Listening/ListeningPipeline.swift`: an `AVAudioEngine` input tap feeds `SNAudioStreamAnalyzer` with a `SNClassifySoundRequest` using Apple's built-in classifier (`.version1`).
-2. `Model/SoundListening.swift` (pure Foundation, tested on Linux): the label to pattern table, the confidence threshold (0.6) and the debouncing. The classifier answers about every 0.75 seconds with overlapping windows, so one knock is seen two or three times. After a sound fires, the same pattern stays quiet for a cooldown: knock 2 s, doorbell 4 s, baby crying 6 s, alarm 3 s. A sound that carries on (an alarm) buzzes again each time the cooldown ends. If two sounds arrive together, the more urgent one goes first (alarm, doorbell, baby crying, knock) and the other comes through on the next answer.
+2. `Model/SoundListening.swift` (pure Foundation, tested on Linux): the label to pattern table, the confidence threshold (0.6) and the debouncing. The classifier answers about every 0.75 seconds with overlapping windows, so one knock is seen two or three times. After a sound fires, the same pattern stays quiet for a cooldown: knock 2 s, doorbell 4 s, baby crying 6 s, alarm 3 s, phone 2 s, dog 1.5 s, speech 3 s, vehicle warning 2 s, music 3 s. The new cooldowns are chosen so that sounds that carry on, such as speech and music, do not buzz too often. A sound that carries on (an alarm) buzzes again each time the cooldown ends. If two sounds arrive together, the more urgent one goes first (alarm, doorbell, baby crying, knock, phone, dog, speech, vehicle warning, music) and the other comes through on the next answer.
 3. `Listening/SoundListener.swift`: the on/off switch, the microphone permission, and restarting after a phone call, a change of headphones or a media reset. The switch stays on between launches.
 4. **Last heard**: a live line, for example "Last heard: Doorbell, 12 seconds ago (82% sure)", and the four before it.
 5. `Info.plist` has `UIBackgroundModes: audio` and `NSMicrophoneUsageDescription` in plain words, so the app keeps listening when you leave it, with the screen locked or another app open.
@@ -38,7 +45,7 @@ What you should know:
 2. **This is an aid, not an emergency alarm.** It can miss a sound and it can hear one that is not there. Do not rely on it for smoke, fire, a baby or any safety need. Keep working smoke alarms with a flashing or vibrating unit if you need one.
 3. **Processing happens on the iPhone only.** The microphone audio is passed to Apple's on-device classifier and dropped. No audio is stored and none is sent anywhere. The app has no network code except the optional Bluetooth link to your own wristband. Only the label and confidence of the last five detections are kept in memory, and they are gone when the app closes.
 4. **Phone calls and other apps.** If a call or another app takes the microphone, the Listen screen says "Paused" and listening starts again by itself when it ends. Music and podcasts keep playing, because the app mixes with other audio.
-5. **Vibrations in the background (to test).** Core Haptics patterns only play while the app is on screen. When another app is in front, the app falls back to the system vibration, which is one fixed buzz, and tells the sounds apart by count: knock 2, doorbell 3, baby crying 4, alarm 6 fast ones (`BuzzPlan` in `Model/SoundListening.swift`). That is a design to test on a real iPhone, not a firmware pattern. If you play on the wristband too, the wristband gets the real pattern either way.
+5. **Vibrations in the background (to test).** Core Haptics patterns only play while the app is on screen. When another app is in front, the app falls back to the system vibration, which is one fixed buzz, and tells the sounds apart by count and spacing: someone speaking 1, knock 2, doorbell 3, baby crying 4, phone 5, alarm 6 fast ones, dog 2 slower, vehicle warning 1 with a longer gap, music 2 slow (`BuzzPlan` in `Model/SoundListening.swift`). That is a design to test on a real iPhone, not a firmware pattern. If you play on the wristband too, the wristband gets the real pattern either way.
 6. The microphone listens only while the switch is on. Battery use is not measured yet.
 
 The `ListeningLabelsTests` test (Mac only) checks that every label above really exists in Apple's classifier.
@@ -48,7 +55,7 @@ The `ListeningLabelsTests` test (Mac only) checks that every label above really 
 1. **Listen.** The switch, a status line, the live "last heard" line, and a short note on the microphone and privacy.
 2. **Patterns.** The nine patterns, each with its name, a one-line description, a small left and right timing strip, and a play button. Tap a row to feel it. The strip lights up as it plays.
 3. **Practice.** "Name the sound". The app plays a random pattern with nothing on screen to give it away. You choose one of the nine names. It tells you if you were right and what the answer was, and "Feel it again" plays it again. It keeps, for each pattern, how many tries, how many right, and the sound you most often mix it up with. These results stay on the iPhone only. There is a reset button.
-4. **Settings.** The strength slider (0 to 255, default 200, as on the wristband), the three left and right sharpness values, and the wristband section.
+4. **Settings.** The strength slider (0 to 180, default 180; the wristband caps strength at 180), the three left and right sharpness values, and the wristband section.
 
 ## The nine patterns
 
@@ -82,7 +89,7 @@ The wristband has two motors. An iPhone has one. So the app shows left and right
 
 This is a design choice to test, not part of the wristband firmware. The three defaults are named constants in `OpenHearHaptics/Model/HapticPlan.swift` (`leftOnlySharpness`, `rightOnlySharpness`, `bothSharpness`). You can also change them in Settings while you try them, and put them back with "Restore 0.2, 0.9 and 0.5".
 
-Strength works as on the wristband. The phone's vibration strength is the slider value divided by 255.
+Strength goes from 0 to 180, the most the wristband plays (the v2 firmware caps intensity at 180). The default is 180. A saved strength above 180 from an earlier version is lowered to 180. The phone's vibration strength is the slider value divided by 255.
 
 If the vibration engine stops or resets (for example after a phone call), the app restarts it. A pattern that was cut off part way is played again from the start. If the phone cannot play custom vibrations, the app says so on screen.
 
@@ -92,9 +99,10 @@ Bluetooth is built in but not used until you tap **Connect** in Settings. The ap
 
 1. Tap **Connect**. The app looks for a device that advertises the Nordic UART service (6E400001-B5A3-F393-E0A9-E50E24DCCA9E), or whose name starts with "OpenHear" or "Bangle". It stops looking after 20 seconds.
 2. Once connected, it writes to the UART characteristic that accepts writes. It picks by what the characteristic allows, not by its number, because a micro:bit and a Bangle.js use different ones.
-3. Turn on **Play on wristband too**. It is off every time the app opens. Each pattern then also sends 3 bytes: sound class id, strength 0 to 255, pattern id. Class id and pattern id are both the pattern's number, 1 to 9.
+3. Turn on **Play on wristband too**. It is off every time the app opens. Each pattern then also sends 3 bytes: sound class id, strength 0 to 180, pattern id. Class id and pattern id are both the pattern's number, 1 to 9.
 4. **Send onset ramp to wristband** sends the control packet 255, ramp in milliseconds divided by 2, 1. The ramp can be 0 to 510 ms.
 5. The last 20 packets sent are listed in hex, newest first.
+6. **Automatic reconnect.** After Connect has been tapped, if the wristband disconnects or an attempt fails, the app tries again by itself until Disconnect is tapped. It first asks iOS to reconnect to the same wristband, which waits until it is back in range, and otherwise looks for it again. The status line says "Lost ..., trying to reconnect". Reconnecting while the app is in the background is limited by iOS, because the app does not use the `bluetooth-central` background mode. Not yet tested.
 
 ## Getting it onto your iPhone
 

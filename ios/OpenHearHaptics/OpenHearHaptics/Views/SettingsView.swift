@@ -19,7 +19,7 @@ struct SettingsView: View {
                 wristbandSection
                 packetLogSection
                 Section {
-                    Text("Environmental sound awareness only. OpenHear Haptics is not a hearing aid or a medical device. It can listen through the microphone and play a pattern for a knock, doorbell, alarm, siren or crying baby. It is an aid, not an emergency alarm. Sound is checked on this iPhone only and is never saved or sent.")
+                    Text("Environmental sound awareness only. OpenHear Haptics is not a hearing aid or a medical device. It can listen through the microphone and play a pattern for a knock, doorbell, alarm, siren, crying baby, speech, a dog barking, a vehicle horn, music or a ringing phone. It is an aid, not an emergency alarm. Sound is checked on this iPhone only and is never saved or sent.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } header: {
@@ -35,29 +35,29 @@ struct SettingsView: View {
     private var strengthSection: some View {
         Section {
             VStack(alignment: .leading) {
-                Text("Strength: \(model.intensity) of 255")
+                Text("Strength: \(model.intensity) of \(WristbandIntensity.maxValue)")
                 Slider(
                     value: Binding(
                         get: { Double(model.intensity) },
                         set: { model.intensity = WristbandIntensity.clamped(Int($0.rounded())) }
                     ),
-                    in: 0...255,
+                    in: 0...Double(WristbandIntensity.maxValue),
                     step: 1
                 )
                 .accessibilityLabel("Vibration strength")
-                .accessibilityValue("\(model.intensity) of 255")
+                .accessibilityValue("\(model.intensity) of \(WristbandIntensity.maxValue)")
             }
             Button("Feel it with Knock") {
                 if let knock = PatternLibrary.pattern(id: 7) { model.play(knock) }
             }
             .accessibilityHint("Plays the Knock pattern at this strength.")
-            Button("Back to 200") { model.intensity = WristbandIntensity.defaultValue }
+            Button("Back to \(WristbandIntensity.defaultValue)") { model.intensity = WristbandIntensity.defaultValue }
                 .disabled(model.intensity == WristbandIntensity.defaultValue)
-                .accessibilityLabel("Reset strength to 200")
+                .accessibilityLabel("Reset strength to \(WristbandIntensity.defaultValue)")
         } header: {
             Text("Strength")
         } footer: {
-            Text("The same 0 to 255 scale as the wristband. 200 is the default.")
+            Text("0 to 180, the most the wristband plays. 180 is the default.")
         }
     }
 
@@ -136,7 +136,7 @@ struct SettingsView: View {
         } header: {
             Text("Wristband")
         } footer: {
-            Text("Bluetooth is not used until you tap Connect. Phone vibrations work without it. Packets are 3 bytes: sound class, strength, pattern. The onset ramp packet is 255, ramp divided by 2, 1.")
+            Text("Bluetooth is not used until you tap Connect. After that, if the wristband disconnects, the app tries to reconnect by itself until you tap Disconnect. Phone vibrations work without it. Packets are 3 bytes: sound class, strength, pattern. The onset ramp packet is 255, ramp divided by 2, 1.")
         }
     }
 

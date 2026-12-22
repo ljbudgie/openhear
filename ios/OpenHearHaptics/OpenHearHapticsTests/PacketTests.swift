@@ -6,14 +6,17 @@ final class PacketTests: XCTestCase {
         for pattern in PatternLibrary.all {
             XCTAssertEqual(
                 WristbandPacket.pattern(pattern, intensity: 200),
-                [UInt8(pattern.id), 200, UInt8(pattern.id)]
+                [UInt8(pattern.id), 180, UInt8(pattern.id)]
             )
         }
     }
 
-    func testIntensityIsClampedToAByte() throws {
+    func testIntensityIsCappedAtTheFirmwareLimit() throws {
         let doorbell = try XCTUnwrap(PatternLibrary.pattern(id: 2))
-        XCTAssertEqual(WristbandPacket.pattern(doorbell, intensity: 300), [2, 255, 2])
+        XCTAssertEqual(WristbandPacket.pattern(doorbell, intensity: 300), [2, 180, 2])
+        XCTAssertEqual(WristbandPacket.pattern(doorbell, intensity: 255), [2, 180, 2])
+        XCTAssertEqual(WristbandPacket.pattern(doorbell, intensity: 181), [2, 180, 2])
+        XCTAssertEqual(WristbandPacket.pattern(doorbell, intensity: 180), [2, 180, 2])
         XCTAssertEqual(WristbandPacket.pattern(doorbell, intensity: -5), [2, 0, 2])
     }
 

@@ -16,7 +16,7 @@ struct ListenView: View {
                         Text("Listen for sounds")
                             .font(.headline)
                     }
-                    .accessibilityHint("Turns the microphone on or off. When on, knocks, doorbells, alarms and a crying baby become vibrations.")
+                    .accessibilityHint("Turns the microphone on or off. When on, knocks, doorbells, alarms, a crying baby, speech, a dog barking, a vehicle horn, music and a ringing phone become vibrations.")
 
                     Text(statusText)
                         .font(.callout)

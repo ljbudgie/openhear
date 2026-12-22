@@ -3,7 +3,10 @@ import XCTest
 
 final class ListeningRulesTests: XCTestCase {
     func testEveryRuleUsesAnExistingFirmwarePattern() {
-        let expected: [Int: String] = [2: "doorbell", 3: "alarm", 7: "knock", 8: "baby_cry"]
+        let expected: [Int: String] = [
+            1: "voice", 2: "doorbell", 3: "alarm", 4: "dog", 5: "traffic",
+            6: "media", 7: "knock", 8: "baby_cry", 9: "phone",
+        ]
         for rule in ListeningRules.all {
             let pattern = PatternLibrary.pattern(id: rule.patternId)
             XCTAssertNotNil(pattern)
@@ -25,9 +28,24 @@ final class ListeningRulesTests: XCTestCase {
         XCTAssertEqual(id("baby_crying"), 8)
     }
 
+    func testTheOtherCanonicalClassesAreMapped() {
+        func id(_ label: String) -> Int? { ListeningRules.rule(forLabel: label)?.patternId }
+        XCTAssertEqual(id("speech"), 1)
+        for label in ["dog", "dog_bark", "dog_bow_wow", "dog_howl"] {
+            XCTAssertEqual(id(label), 4, label)
+        }
+        for label in ["car_horn", "air_horn", "reverse_beeps", "vehicle_skidding", "train_horn"] {
+            XCTAssertEqual(id(label), 5, label)
+        }
+        XCTAssertEqual(id("music"), 6)
+        XCTAssertEqual(id("telephone_bell_ringing"), 9)
+        XCTAssertEqual(id("ringtone"), 9)
+    }
+
     func testOtherSoundsAreIgnored() {
-        for label in ["speech", "dog_bark", "music", "door_slam", "door", "door_sliding",
-                      "telephone_bell_ringing", "alarm_clock", "silence", "typing", "tap", "engine_knocking"] {
+        for label in ["door_slam", "door", "door_sliding", "telephone", "alarm_clock", "silence",
+                      "typing", "tap", "engine_knocking", "car_passing_by", "traffic_noise",
+                      "engine", "piano", "shout", "dog_growl", "crying_sobbing"] {
             XCTAssertNil(ListeningRules.rule(forLabel: label), label)
         }
     }
@@ -71,7 +89,7 @@ final class SoundGateTests: XCTestCase {
 
     func testUnmappedLabelsNeverFire() {
         var gate = SoundGate()
-        XCTAssertNil(gate.consider(scores(("speech", 0.99), ("dog_bark", 0.99), ("music", 0.99)), at: 0))
+        XCTAssertNil(gate.consider(scores(("door_slam", 0.99), ("typing", 0.99), ("silence", 0.99)), at: 0))
     }
 
     func testRepeatsInsideTheCooldownAreHidden() throws {
@@ -233,8 +251,8 @@ final class BuzzPlanTests: XCTestCase {
         }
     }
 
-    func testPracticeOnlyPatternsHaveNoPlan() {
-        XCTAssertNil(BuzzPlan.plan(forPatternId: 5))
+    func testUnknownPatternsHaveNoPlan() {
+        XCTAssertNil(BuzzPlan.plan(forPatternId: 0))
         XCTAssertNil(BuzzPlan.plan(forPatternId: 99))
     }
 }

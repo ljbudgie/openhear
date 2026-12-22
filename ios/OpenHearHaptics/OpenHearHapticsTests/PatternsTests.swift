@@ -105,14 +105,22 @@ final class HapticPlanTests: XCTestCase {
         XCTAssertEqual(HapticTuning.leftOnlySharpness, 0.2)
         XCTAssertEqual(HapticTuning.rightOnlySharpness, 0.9)
         XCTAssertEqual(HapticTuning.bothSharpness, 0.5)
-        XCTAssertEqual(WristbandIntensity.defaultValue, 200)
+        XCTAssertEqual(WristbandIntensity.defaultValue, 180)
+        XCTAssertLessThanOrEqual(WristbandIntensity.defaultValue, 180)
+        XCTAssertEqual(WristbandIntensity.range.upperBound, 180)
     }
 
     func testIntensityIsValueOver255() {
-        XCTAssertEqual(WristbandIntensity.hapticIntensity(255), 1.0)
+        XCTAssertEqual(WristbandIntensity.hapticIntensity(255), 180.0 / 255.0, accuracy: 0.0001)
+        XCTAssertEqual(WristbandIntensity.hapticIntensity(180), 180.0 / 255.0, accuracy: 0.0001)
         XCTAssertEqual(WristbandIntensity.hapticIntensity(0), 0.0)
-        XCTAssertEqual(WristbandIntensity.hapticIntensity(200), 200.0 / 255.0, accuracy: 0.0001)
-        XCTAssertEqual(WristbandIntensity.hapticIntensity(400), 1.0)
+        // 200 is above the 180 cap, so it plays at 180.
+        XCTAssertEqual(WristbandIntensity.hapticIntensity(200), 180.0 / 255.0, accuracy: 0.0001)
+        XCTAssertEqual(WristbandIntensity.hapticIntensity(90), 90.0 / 255.0, accuracy: 0.0001)
+        XCTAssertEqual(WristbandIntensity.hapticIntensity(400), 180.0 / 255.0, accuracy: 0.0001)
+        XCTAssertEqual(WristbandIntensity.clamped(255), 180)
+        XCTAssertEqual(WristbandIntensity.clamped(181), 180)
+        XCTAssertEqual(WristbandIntensity.clamped(-3), 0)
     }
 
     func testVoiceEventsArePulsesWithGaps() throws {

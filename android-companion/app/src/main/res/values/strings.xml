@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OpenHear Companion</string>
+    <string name="notification_channel">Listening</string>
+    <string name="notification_title">OpenHear is listening</string>
+    <string name="notification_text">Environmental sound awareness. Tap to open.</string>
+    <string name="action_stop">Stop listening</string>
+</resources>

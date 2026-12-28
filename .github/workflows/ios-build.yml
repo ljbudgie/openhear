@@ -23,8 +23,13 @@ defaults:
 
 jobs:
   app:
-    runs-on: macos-15
-    timeout-minutes: 45
+    name: app (${{ matrix.mac }})
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15-intel, macos-14]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Make the Xcode project
@@ -59,7 +64,7 @@ jobs:
           xcrun simctl io "$SIM" screenshot shots/3-live.png
       - uses: actions/upload-artifact@v4
         with:
-          name: screens
+          name: screens-${{ matrix.mac }}
           path: ios/OpenHearHaptics/shots
       - name: Build for a real iPhone (unsigned)
         run: |
@@ -72,12 +77,12 @@ jobs:
           zip -qr OpenHearHaptics-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenHearHaptics-unsigned-ipa
+          name: OpenHearHaptics-unsigned-ipa-${{ matrix.mac }}
           path: ios/OpenHearHaptics/OpenHearHaptics-unsigned.ipa
 
   classifier:
     name: Apple classifier on ESC-50
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

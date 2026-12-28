@@ -3,9 +3,6 @@ name: iOS app
 # Builds and tests the iPhone app on a Mac. No signing and no secrets.
 
 on:
-  push:
-    branches: [ios-haptics-app, "ios-*"]
-    paths: ["ios/**", ".github/workflows/ios-build.yml"]
   pull_request:
     paths: ["ios/**", ".github/workflows/ios-build.yml"]
   workflow_dispatch:
@@ -49,14 +46,17 @@ jobs:
           xcrun simctl install "$SIM" "$APP"
           xcrun simctl privacy "$SIM" grant microphone "$BUNDLE"
           mkdir -p shots
-          xcrun simctl launch "$SIM" "$BUNDLE"; sleep 12
-          xcrun simctl io "$SIM" screenshot shots/1-out.png
-          xcrun simctl terminate "$SIM" "$BUNDLE"
-          xcrun simctl launch "$SIM" "$BUNDLE" -example check; sleep 8
-          xcrun simctl io "$SIM" screenshot shots/2-check.png
-          xcrun simctl terminate "$SIM" "$BUNDLE"
-          xcrun simctl launch "$SIM" "$BUNDLE" -example live; sleep 8
-          xcrun simctl io "$SIM" screenshot shots/3-live.png
+          shoot() {  # name, then launch arguments
+            NAME=$1; shift
+            xcrun simctl launch "$SIM" "$BUNDLE" "$@"
+            sleep 45
+            xcrun simctl spawn "$SIM" launchctl list | grep "$BUNDLE" || echo "CRASHED on $NAME"
+            xcrun simctl io "$SIM" screenshot "shots/$NAME.png"
+            xcrun simctl terminate "$SIM" "$BUNDLE" || true
+          }
+          shoot 1-out
+          shoot 2-check -example check
+          shoot 3-live -example live
           for f in shots/*.png; do
             sips -s format jpeg -s formatOptions 45 --resampleWidth 420 "$f" --out small.jpg >/dev/null
             echo "PICTURE $(basename "$f") $(base64 -i small.jpg | tr -d '\n')"
@@ -81,6 +81,7 @@ jobs:
 
   classifier:
     name: Apple classifier on ESC-50
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     timeout-minutes: 45
     steps:

@@ -42,7 +42,7 @@ struct OutLiveView: View {
                     .buttonStyle(.bordered)
                     if !feltIt {
                         Text("Nothing? In Settings, look in Accessibility, Touch, and make sure Vibration is on.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Color(white: 0.8))
                     }
                 }
                 CheckStep(done: out.micHeardYou, title: "2. Can it hear?") {
@@ -59,7 +59,7 @@ struct OutLiveView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(!(feltIt && out.micHeardYou))
                 Text("Keep OpenHear on screen. If you press the side button or open another app, iOS allows only plain buzzes: 5 for urgent, 3 for door or phone, 1 for anything else.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Color(white: 0.8))
             }
             .padding(24)
         }
@@ -90,7 +90,7 @@ struct OutLiveView: View {
                 }
                 verdictButtons
             } else {
-                Text("Nothing yet").font(.largeTitle.bold()).foregroundStyle(.secondary)
+                Text("Nothing yet").font(.largeTitle.bold()).foregroundStyle(Color(white: 0.8))
             }
             Spacer()
             Button("It missed a sound") { choosingMissed = true }

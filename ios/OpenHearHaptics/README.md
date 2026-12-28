@@ -210,7 +210,7 @@ With a free Apple ID, an app you install from Xcode stops opening after 7 days. 
 
 ## Building and testing in CI
 
-`.github/workflows/ios-build.yml` runs on a Mac on every push to an `ios-` branch that touches `ios/`, and on every pull request that does. It uses no secrets and no signing. It runs `xcodegen generate`, then:
+`.github/workflows/ios-build.yml` runs on a Mac for every pull request that touches `ios/`. The classifier bench runs only when the workflow is started by hand. It uses no secrets and no signing. It runs `xcodegen generate`, then:
 
 1. builds for the generic iOS Simulator;
 2. runs the XCTests on an iPhone simulator;

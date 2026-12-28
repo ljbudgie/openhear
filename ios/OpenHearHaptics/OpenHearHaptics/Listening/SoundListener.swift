@@ -25,6 +25,10 @@ final class SoundListener: ObservableObject {
 
     /// Called on the main actor for each sound that passes the threshold and cooldown.
     var onDetection: ((Detection) -> Void)?
+    /// Out mode takes the raw answers and levels and makes its own decisions.
+    /// While `onScores` is set, `onDetection` is not called.
+    var onScores: (([LabelScore], TimeInterval, Date) -> Void)?
+    var onLevel: ((Double, TimeInterval) -> Void)?
 
     private let defaults: UserDefaults
     private static let wantedKey = "listeningWanted"
@@ -37,7 +41,7 @@ final class SoundListener: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         wanted = defaults.bool(forKey: Self.wantedKey)
-        pipeline = ListeningPipeline { [weak self] scores in
+        pipeline = ListeningPipeline(onScores: { [weak self] scores in
             // Arrives on the analysis queue. The steady clock is read here, so
             // cooldowns are not affected by hopping to the main actor.
             let uptime = ProcessInfo.processInfo.systemUptime
@@ -45,7 +49,13 @@ final class SoundListener: ObservableObject {
             Task { @MainActor [weak self] in
                 self?.handle(scores, uptime: uptime, date: date)
             }
-        }
+        }, onLevel: { [weak self] level in
+            let uptime = ProcessInfo.processInfo.systemUptime
+            Task { @MainActor [weak self] in
+                guard let self, self.state == .listening else { return }
+                self.onLevel?(level, uptime)
+            }
+        })
     }
 
     var isListening: Bool { state == .listening }
@@ -83,6 +93,12 @@ final class SoundListener: ObservableObject {
         state = .off
     }
 
+    /// Seconds of sound per answer, from the next start. nil is Apple's default.
+    func setWindow(seconds: Double?) { pipeline?.windowSeconds = seconds }
+
+    /// Starts the microphone again after a fault. Does nothing if listening is off.
+    func restart() { restartIfWanted() }
+
     // MARK: - Private
 
     private func setWanted(_ value: Bool) {
@@ -111,6 +127,10 @@ final class SoundListener: ObservableObject {
 
     private func handle(_ scores: [LabelScore], uptime: TimeInterval, date: Date) {
         guard wanted, state == .listening else { return }
+        if let onScores {
+            onScores(scores, uptime, date)
+            return
+        }
         guard let detection = gate.consider(scores, at: uptime, date: date) else { return }
         lastHeard = detection
         recent = Array(([detection] + recent).prefix(Self.maxRecent))

@@ -15,7 +15,13 @@ final class HapticPlayer: ObservableObject {
 
     private var engine: CHHapticEngine?
     private var player: CHHapticPatternPlayer?
-    private var current: (pattern: SoundPattern, intensity: Int, tuning: HapticTuning, endsAt: Date)?
+    private struct Playing {
+        let events: [PlannedHapticEvent]
+        let fadesOut: Bool
+        let endsAt: Date
+    }
+    private var current: Playing?
+    private var staysAwake = false
 
     init() {
         supportsHaptics = CHHapticEngine.capabilitiesForHardware().supportsHaptics
@@ -29,9 +35,22 @@ final class HapticPlayer: ObservableObject {
     }
 
     func play(_ pattern: SoundPattern, intensity: Int, tuning: HapticTuning) {
-        guard supportsHaptics else { return }
-        current = (pattern, intensity, tuning, Date().addingTimeInterval(Double(pattern.totalMs) / 1000))
-        start(pattern, intensity: intensity, tuning: tuning)
+        play(
+            HapticPlan.events(for: pattern, intensity: intensity, tuning: tuning),
+            totalMs: pattern.totalMs, fadesOut: false
+        )
+    }
+
+    /// Plays an Out mode cue at full strength.
+    func play(_ cue: OutCue) {
+        play(cue.plannedEvents, totalMs: cue.totalMs, fadesOut: cue.fadesOut)
+    }
+
+    /// Keeps the vibration engine warm, so a cue starts without delay. Uses more battery.
+    func keepAwake(_ on: Bool) {
+        staysAwake = on
+        engine?.isAutoShutdownEnabled = !on
+        if on, supportsHaptics { try? engine?.start() }
     }
 
     func stop() {
@@ -48,11 +67,21 @@ final class HapticPlayer: ObservableObject {
 
     // MARK: - Private
 
-    private func start(_ pattern: SoundPattern, intensity: Int, tuning: HapticTuning) {
+    private func play(_ events: [PlannedHapticEvent], totalMs: Int, fadesOut: Bool) {
+        guard supportsHaptics else { return }
+        let playing = Playing(
+            events: events, fadesOut: fadesOut,
+            endsAt: Date().addingTimeInterval(Double(totalMs) / 1000)
+        )
+        current = playing
+        start(playing)
+    }
+
+    private func start(_ playing: Playing) {
         do {
             let engine = try prepareEngine()
             try engine.start()
-            let events = HapticPlan.events(for: pattern, intensity: intensity, tuning: tuning).map { planned in
+            let events = playing.events.map { planned in
                 CHHapticEvent(
                     eventType: .hapticContinuous,
                     parameters: [
@@ -63,7 +92,19 @@ final class HapticPlayer: ObservableObject {
                     duration: planned.duration
                 )
             }
-            let hapticPattern = try CHHapticPattern(events: events, parameters: [])
+            var curves: [CHHapticParameterCurve] = []
+            if playing.fadesOut, let end = playing.events.map({ $0.relativeTime + $0.duration }).max() {
+                curves.append(CHHapticParameterCurve(
+                    parameterID: .hapticIntensityControl,
+                    controlPoints: [
+                        .init(relativeTime: 0, value: 1),
+                        .init(relativeTime: end * 0.4, value: 0.8),
+                        .init(relativeTime: end, value: 0.1),
+                    ],
+                    relativeTime: 0
+                ))
+            }
+            let hapticPattern = try CHHapticPattern(events: events, parameterCurves: curves)
             try? player?.stop(atTime: CHHapticTimeImmediate)
             let newPlayer = try engine.makePlayer(with: hapticPattern)
             try newPlayer.start(atTime: CHHapticTimeImmediate)
@@ -78,7 +119,7 @@ final class HapticPlayer: ObservableObject {
         if let engine { return engine }
         let newEngine = try CHHapticEngine()
         newEngine.playsHapticsOnly = true
-        newEngine.isAutoShutdownEnabled = true
+        newEngine.isAutoShutdownEnabled = !staysAwake
         // Core Haptics calls these on its own queue, so hop to the main actor.
         newEngine.stoppedHandler = { @Sendable [weak self] reason in
             guard let self else { return }
@@ -112,7 +153,7 @@ final class HapticPlayer: ObservableObject {
 
     private func resumeOrRestart() {
         if let current, Date() < current.endsAt {
-            play(current.pattern, intensity: current.intensity, tuning: current.tuning)
+            start(current)
         } else {
             do {
                 try engine?.start()

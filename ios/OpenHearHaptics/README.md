@@ -8,7 +8,61 @@ The "Vehicle warning" pattern is for awareness only. It is not a safety feature 
 
 ## Status
 
-This app has not yet been built or run in Xcode, in the Simulator or on an iPhone. The pattern table, packet format, practice scoring and the listening rules and debouncing (`Model/`) have been compiled and tested with Swift on Linux. The screens, Core Haptics, Bluetooth, microphone and SoundAnalysis code need Apple's tools, so they will be checked for the first time on a Mac build. The workflow `.github/workflows/ios-build.yml` builds and tests the app on a macOS runner with no signing and no secrets. Until that has run green, treat the Apple-only code as uncompiled.
+The app compiles in Xcode 16, and its unit tests pass in the iOS Simulator, on GitHub's Macs (`.github/workflows/ios-build.yml`). It has **not** been run on a real iPhone. The Simulator has no vibration motor, so nothing about how it feels has been tested.
+
+## Out mode (no hearing aids, just the phone)
+
+The first tab, **Out**, is for walking around with no hearing aids in, when touch is the only thing telling you about sound. It is environmental sound awareness only. **It will miss sounds. Never use it to decide when to cross a road.**
+
+1. Choose the sounds. "Outside" is alarm or siren, horn, voice and dog. "At home" is alarm, doorbell, knock, baby and phone.
+2. **Learn the vibrations**: feel one, name it. First in your hand, then in your pocket, then walking about.
+3. **Go out**: two checks have to pass first. You felt a vibration where you carry the phone, and the phone heard you clap.
+4. The screen shows one big word for the last sound. Mark it Right or Wrong, or tap "It missed a sound". The walk log can be shared as a spreadsheet. It holds words, times and percentages, never sound or location.
+5. **Pocket** blacks out the screen and ignores touches. Hold for two seconds to come back.
+
+### Its own vibrations
+
+| Sound | Feels like | Timing in ms |
+|---|---|---|
+| Alarm or siren | Fast hammering, repeats every 3 s | 8 beats of 120, one every 200 |
+| Horn or reversing beep | One long solid press, repeats every 3 s | 1000 |
+| Baby crying | Three long slow wails | 450 x3, one every 800 |
+| Doorbell | Ding, dooong | 100, gap 350, 450 |
+| Knock | Three quick raps | 70 x3, one every 200 |
+| Someone speaking | Hel-lo | 280, gap 280, 280 |
+| Dog barking | Woof. Woof. Woof. | 100 x3, one every 600 |
+| Phone ringing | Rattle, gap, rattle | (50 x4), gap, (50 x4) |
+| Music | Slow waltz | 350, then 100, 100 |
+| Sudden loud sound (off by default) | One sharp thump | 90 |
+| **Listening has stopped** | One very long buzz that dies away, every 10 s | 2500 |
+| Still listening | Two tiny ticks | 30, 30 |
+
+These are **not** the wristband patterns, which is a departure from ADR-0001 (one shared vocabulary) for the project owner to accept or reject. The reason: the wristband patterns use two motors, and a phone has one. By the measure in `RhythmDistance` (0 is identical, 1 is nothing in common), the wristband's doorbell and knock score 0.12 on one motor. The closest pair here scores 0.28. That is arithmetic about rhythm, not a test with people. A connected wristband still gets its own packet.
+
+### It checks itself
+
+With no hearing aids, a dead microphone feels the same as a quiet street. So every second Out mode checks that sound is arriving, that it is not pure silence, and that the classifier is answering. If any of those fails you feel "listening has stopped" every 10 seconds, and the app restarts the microphone. A restart does not count as fixed until real sound and an answer have both arrived.
+
+### Keep it on screen
+
+iOS plays custom vibrations only while the app is on screen. If you press the side button, take a call or open another app, you feel 2 plain buzzes, and from then on plain counts: 5 for urgent (alarm, horn, baby), 3 for door, knock or phone, 1 for anything else. The proximity sensor is not used to turn the screen off, because developers report that iOS can then put the app in the background after a few minutes.
+
+### How well the classifier hears
+
+Apple's classifier on ESC-50 (recorded five-second clips; no pocket, no street, no wearers; not independently reviewed), from `Scripts/bench`. A clip counts if the sound reached the threshold in any window.
+
+| | Siren | Car horn | Baby | Knock | Dog | False alerts: Outside set | False alerts: At home set |
+|---|---|---|---|---|---|---|---|
+| Apple's default 3 s window, threshold 0.6 | 38/40 | 26/40 | 37/40 | 38/40 | 39/40 | 15/1760 | 11/1760 |
+| **Out mode: 1.5 s window, its own thresholds** | 39/40 | 36/40 | 38/40 | 39/40 | 40/40 | 51/1760 | 29/1760 |
+
+Out mode catches more horns and answers sooner, and pays for it with more false alerts.
+
+The Out mode thresholds were chosen on these same clips, so expect worse in real life. ESC-50 has no speech, doorbell or phone clips, so those are unmeasured. Apple does not say what its classifier was trained on, and it may have included clips like these.
+
+### Not yet known
+
+No one has felt these vibrations yet. Still to find out on a real iPhone: whether each one can be told apart in a pocket, how fabric over the microphone changes detection, whether the plain buzzes work with the phone locked, and how long the battery lasts with the screen on.
 
 ## Always-on listening
 
@@ -109,7 +163,7 @@ Bluetooth is built in but not used until you tap **Connect** in Settings. The ap
 Apple only lets an app run on an iPhone if it is signed for that phone. There are four realistic routes. All of them need an Apple ID you can sign in to.
 
 1. **A Mac, a USB cable and a free Apple ID.** This is the route in the steps below. Xcode only runs on a Mac, so you must borrow one (a friend's, a library's, a university's). The app stops opening after 7 days and you re-run it from the Mac.
-2. **No Mac of your own: a Windows PC (or a Mac) and a sideloading tool, using the unsigned `.ipa` from CI.** When `.github/workflows/ios-build.yml` runs green, the `device` job uploads `OpenHearHaptics-unsigned-ipa` as a workflow artifact. A tool such as Sideloadly (Windows and Mac, free) or AltStore signs it with your own Apple ID and installs it over USB. The same free Apple ID limits apply: 7 days, then re-sign, 3 sideloaded apps at a time, and the tool wants your Apple ID password, so use it only if you trust it. This has not been tried with this app yet.
+2. **No Mac of your own: a Windows PC (or a Mac) and a sideloading tool, using the unsigned `.ipa` from CI.** When `.github/workflows/ios-build.yml` runs green, the `app` job uploads `OpenHearHaptics-unsigned-ipa` as a workflow artifact. A tool such as Sideloadly (Windows and Mac, free) or AltStore signs it with your own Apple ID and installs it over USB. The same free Apple ID limits apply: 7 days, then re-sign, 3 sideloaded apps at a time, and the tool wants your Apple ID password, so use it only if you trust it. This has not been tried with this app yet.
 3. **Paid Apple Developer Program (about £79 a year in the UK) and TestFlight.** CI can build, sign and upload the app to TestFlight with no Mac on your side, but that needs your developer account, an App Store Connect API key and signing certificates stored as GitHub secrets. Those are not set up and this repository uses no secrets. You then install the free TestFlight app on the iPhone and accept an invite. Builds last 90 days. Enrolment can take a day or more.
 4. **A rented cloud Mac** (for example MacinCloud or MacStadium). You can build there with Xcode over remote desktop, but you cannot plug your iPhone into it, so it only helps together with route 3. It is not a good fit on its own.
 
@@ -156,7 +210,7 @@ With a free Apple ID, an app you install from Xcode stops opening after 7 days. 
 
 ## Building and testing in CI
 
-`.github/workflows/ios-build.yml` runs on a `macos-15` runner on every push to `ios-haptics-app` and on every pull request that touches `ios/`. It uses no secrets and no signing. It runs `xcodegen generate`, then:
+`.github/workflows/ios-build.yml` runs on a Mac on every push to an `ios-` branch that touches `ios/`, and on every pull request that does. It uses no secrets and no signing. It runs `xcodegen generate`, then:
 
 1. builds for the generic iOS Simulator;
 2. runs the XCTests on an iPhone simulator;

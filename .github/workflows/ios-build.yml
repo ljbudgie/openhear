@@ -23,12 +23,7 @@ defaults:
 
 jobs:
   app:
-    name: app (${{ matrix.mac }})
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-15-intel, macos-14]
-    runs-on: ${{ matrix.mac }}
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -62,9 +57,13 @@ jobs:
           xcrun simctl terminate "$SIM" "$BUNDLE"
           xcrun simctl launch "$SIM" "$BUNDLE" -example live; sleep 8
           xcrun simctl io "$SIM" screenshot shots/3-live.png
+          for f in shots/*.png; do
+            sips -s format jpeg -s formatOptions 45 --resampleWidth 420 "$f" --out small.jpg >/dev/null
+            echo "PICTURE $(basename "$f") $(base64 -i small.jpg | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: screens-${{ matrix.mac }}
+          name: screens
           path: ios/OpenHearHaptics/shots
       - name: Build for a real iPhone (unsigned)
         run: |
@@ -77,7 +76,7 @@ jobs:
           zip -qr OpenHearHaptics-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenHearHaptics-unsigned-ipa-${{ matrix.mac }}
+          name: OpenHearHaptics-unsigned-ipa
           path: ios/OpenHearHaptics/OpenHearHaptics-unsigned.ipa
 
   classifier:

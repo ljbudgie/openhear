@@ -1,0 +1,92 @@
+name: iOS app
+
+# Builds and tests the iPhone app on a Mac. No signing and no secrets.
+
+on:
+  push:
+    branches: [ios-haptics-app, "ios-*"]
+    paths: ["ios/**", ".github/workflows/ios-build.yml"]
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios-build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: ios/OpenHearHaptics
+
+jobs:
+  app:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -version
+      - name: Build and test in the Simulator
+        run: |
+          set -o pipefail
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          echo "SIM=$ID" >> "$GITHUB_ENV"
+          xcodebuild -project OpenHearHaptics.xcodeproj -scheme OpenHearHaptics \
+            -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build test 2>&1 \
+            | grep -E "error:|warning: .*swift|Test Case.*(failed|passed)|Executed|BUILD|TEST|\*\*"
+      - name: Pictures of the screens
+        run: |
+          APP=build/Build/Products/Debug-iphonesimulator/OpenHearHaptics.app
+          BUNDLE=uk.co.theburgessprinciple.openhear.haptics
+          xcrun simctl boot "$SIM" || true
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl install "$SIM" "$APP"
+          xcrun simctl privacy "$SIM" grant microphone "$BUNDLE"
+          mkdir -p shots
+          xcrun simctl launch "$SIM" "$BUNDLE"; sleep 12
+          xcrun simctl io "$SIM" screenshot shots/1-out.png
+          xcrun simctl terminate "$SIM" "$BUNDLE"
+          xcrun simctl launch "$SIM" "$BUNDLE" -example check; sleep 8
+          xcrun simctl io "$SIM" screenshot shots/2-check.png
+          xcrun simctl terminate "$SIM" "$BUNDLE"
+          xcrun simctl launch "$SIM" "$BUNDLE" -example live; sleep 8
+          xcrun simctl io "$SIM" screenshot shots/3-live.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: ios/OpenHearHaptics/shots
+      - name: Build for a real iPhone (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project OpenHearHaptics.xcodeproj -scheme OpenHearHaptics -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath build-device CODE_SIGNING_ALLOWED=NO build 2>&1 \
+            | grep -E "error:|BUILD|\*\*"
+          mkdir -p Payload
+          cp -R build-device/Build/Products/Release-iphoneos/OpenHearHaptics.app Payload/
+          zip -qr OpenHearHaptics-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenHearHaptics-unsigned-ipa
+          path: ios/OpenHearHaptics/OpenHearHaptics-unsigned.ipa
+
+  classifier:
+    name: Apple classifier on ESC-50
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: git clone -q --depth 1 https://github.com/karolpiczak/ESC-50 "$RUNNER_TEMP/ESC-50"
+      - run: |
+          swiftc -O OpenHearHaptics/Model/*.swift Scripts/bench/main.swift -o "$RUNNER_TEMP/bench"
+          "$RUNNER_TEMP/bench" "$RUNNER_TEMP/ESC-50" | tee report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: classifier-report
+          path: ios/OpenHearHaptics/report.md

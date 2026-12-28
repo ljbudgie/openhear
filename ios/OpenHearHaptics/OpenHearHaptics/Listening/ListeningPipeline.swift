@@ -23,14 +23,32 @@ final class ListeningPipeline: @unchecked Sendable {
 
     /// Called on a background queue with the labels and confidences of one window.
     private let onScores: @Sendable ([LabelScore]) -> Void
+    /// Called on the analysis queue with the loudness of each buffer, in dB below full scale.
+    private let onLevel: @Sendable (Double) -> Void
     private let analysisQueue = DispatchQueue(label: "uk.co.theburgessprinciple.openhear.haptics.analysis")
     private var engine: AVAudioEngine?
     private var analyzer: SNAudioStreamAnalyzer?
     // The analyzer may not keep its observer alive, so the pipeline does.
     private var observer: ResultsObserver?
 
-    init(onScores: @escaping @Sendable ([LabelScore]) -> Void) {
+    init(
+        onScores: @escaping @Sendable ([LabelScore]) -> Void,
+        onLevel: @escaping @Sendable (Double) -> Void = { _ in }
+    ) {
         self.onScores = onScores
+        self.onLevel = onLevel
+    }
+
+    /// Loudness of a buffer (RMS) in dB below full scale. Pure silence is -infinity.
+    static func levelDb(_ buffer: AVAudioPCMBuffer) -> Double {
+        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return -.infinity }
+        let stride = buffer.stride
+        var sum = 0.0
+        for index in 0..<Int(buffer.frameLength) {
+            let value = Double(samples[index * stride])
+            sum += value * value
+        }
+        return 10 * log10(sum / Double(buffer.frameLength))
     }
 
     /// The engine behind the tap, so the caller can watch for configuration changes.
@@ -60,8 +78,11 @@ final class ListeningPipeline: @unchecked Sendable {
         try analyzer.add(request, withObserver: observer)
 
         let queue = analysisQueue
-        input.installTap(onBus: 0, bufferSize: 8192, format: format) { buffer, when in
+        let onLevel = self.onLevel
+        // About a tenth of a second at 48 kHz, so a sudden sound is noticed quickly.
+        input.installTap(onBus: 0, bufferSize: 4800, format: format) { buffer, when in
             queue.async {
+                onLevel(Self.levelDb(buffer))
                 analyzer.analyze(buffer, atAudioFramePosition: when.sampleTime)
             }
         }

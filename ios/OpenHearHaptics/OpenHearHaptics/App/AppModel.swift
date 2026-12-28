@@ -8,9 +8,14 @@ final class AppModel: ObservableObject {
     let haptics: HapticPlayer
     let wristband: WristbandBluetooth
     let listener: SoundListener
+    let out: OutSession
     private let buzzer = BackgroundBuzzer()
     /// False when another app is on screen. Core Haptics only plays in the foreground.
-    var isInForeground = true
+    var isInForeground = true {
+        didSet {
+            if oldValue != isInForeground { out.foregroundChanged(isInForeground) }
+        }
+    }
 
     @Published var intensity: Int {
         didSet { defaults.set(intensity, forKey: Keys.intensity) }
@@ -39,6 +44,7 @@ final class AppModel: ObservableObject {
         haptics = HapticPlayer()
         wristband = WristbandBluetooth()
         listener = SoundListener(defaults: defaults)
+        out = OutSession(listener: listener, haptics: haptics, buzzer: buzzer, defaults: defaults)
         if defaults.object(forKey: Keys.intensity) != nil {
             intensity = WristbandIntensity.clamped(defaults.integer(forKey: Keys.intensity))
         } else {
@@ -49,6 +55,10 @@ final class AppModel: ObservableObject {
         rampMs = min(WristbandPacket.maxRampMs, max(0, defaults.integer(forKey: Keys.rampMs)))
         practice = (defaults.data(forKey: Keys.practice)).flatMap { try? PracticeStats.decoded(from: $0) }
             ?? PracticeStats()
+        out.sendToWristband = { [weak self] soundId in
+            guard let self, self.playOnWristband, let pattern = PatternLibrary.pattern(id: soundId) else { return }
+            self.wristband.send(WristbandPacket.pattern(pattern, intensity: self.intensity), label: pattern.name)
+        }
         listener.onDetection = { [weak self] detection in
             self?.handle(detection)
         }

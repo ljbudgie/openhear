@@ -93,6 +93,9 @@ final class SoundListener: ObservableObject {
         state = .off
     }
 
+    /// Seconds of sound per answer, from the next start. nil is Apple's default.
+    func setWindow(seconds: Double?) { pipeline?.windowSeconds = seconds }
+
     /// Starts the microphone again after a fault. Does nothing if listening is off.
     func restart() { restartIfWanted() }
 

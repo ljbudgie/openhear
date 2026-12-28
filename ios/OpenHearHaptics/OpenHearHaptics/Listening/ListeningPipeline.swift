@@ -26,6 +26,8 @@ final class ListeningPipeline: @unchecked Sendable {
     /// Called on the analysis queue with the loudness of each buffer, in dB below full scale.
     private let onLevel: @Sendable (Double) -> Void
     private let analysisQueue = DispatchQueue(label: "uk.co.theburgessprinciple.openhear.haptics.analysis")
+    /// Seconds of sound per answer. nil is Apple's default (3 seconds). Used at the next start.
+    var windowSeconds: Double?
     private var engine: AVAudioEngine?
     private var analyzer: SNAudioStreamAnalyzer?
     // The analyzer may not keep its observer alive, so the pipeline does.
@@ -74,6 +76,10 @@ final class ListeningPipeline: @unchecked Sendable {
 
         let analyzer = SNAudioStreamAnalyzer(format: format)
         let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
+        if let windowSeconds {
+            request.windowDuration = CMTime(seconds: windowSeconds, preferredTimescale: 48_000)
+            request.overlapFactor = 0.5
+        }
         let observer = ResultsObserver(onScores: onScores)
         try analyzer.add(request, withObserver: observer)
 

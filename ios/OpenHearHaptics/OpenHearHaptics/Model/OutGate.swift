@@ -2,6 +2,28 @@ import Foundation
 
 // Out mode's decisions. Pure Foundation: no microphone, no clock of its own.
 
+/// How sure the classifier must be in Out mode, sound by sound.
+///
+/// Set from the bench in Scripts/bench on ESC-50 clips, with a 1.5 second window.
+/// Horns are hard to catch, so they need less certainty. Dogs, knocks and babies
+/// are still caught at a higher bar, which removes false alerts. ESC-50 has no
+/// speech, doorbell or phone clips, so voice is a judgement and the others keep 0.6.
+enum OutRules {
+    /// Half Apple's default window, so a cue comes sooner.
+    static let windowSeconds = 1.5
+    static let thresholds: [Int: Double] = [3: 0.6, 5: 0.5, 8: 0.8, 7: 0.8, 4: 0.8, 1: 0.7, 6: 0.8]
+
+    static let all: [ListenRule] = ListeningRules.all.map { rule in
+        ListenRule(
+            patternId: rule.patternId, labels: rule.labels,
+            minConfidence: thresholds[rule.patternId] ?? rule.minConfidence,
+            cooldownSeconds: rule.cooldownSeconds,
+            // Outdoors a horn comes straight after an alarm.
+            priority: rule.patternId == 5 ? 90 : rule.priority
+        )
+    }
+}
+
 /// Turns classifier answers into cues for someone who can hear nothing.
 ///
 /// Different from SoundGate in three ways:
@@ -29,7 +51,7 @@ struct OutGate {
     private var playingUntil: TimeInterval = -.infinity
     private var playingPriority = 0
 
-    init(enabled: Set<Int>, rules: [ListenRule] = ListeningRules.all) {
+    init(enabled: Set<Int>, rules: [ListenRule] = OutRules.all) {
         self.enabled = enabled
         self.rules = rules
     }

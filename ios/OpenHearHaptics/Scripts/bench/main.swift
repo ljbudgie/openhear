@@ -71,7 +71,21 @@ for seconds in [0.0, 1.0, 1.5] {
         }
         print("| " + cells.joined(separator: " | ") + " |")
     }
+    // The thresholds Out mode really uses.
+    var cells = ["**Out mode**"]
+    let bar = Dictionary(uniqueKeysWithValues: OutRules.all.map { ($0.patternId, $0.minConfidence) })
+    for category in ["siren", "car_horn", "crying_baby", "door_wood_knock", "dog"] {
+        let id = targets[category]!
+        let clips = results.filter { $0.category == category }
+        cells.append(percent(clips.filter { ($0.best[id] ?? 0) >= bar[id]! }.count, clips.count))
+    }
     let others = results.filter { targets[$0.category] == nil }
+    for set in [Set(1...9), OutCues.outside, OutCues.home] {
+        cells.append(percent(others.filter { clip in
+            clip.best.contains { set.contains($0.key) && $0.value >= bar[$0.key]! }
+        }.count, others.count))
+    }
+    print("| " + cells.joined(separator: " | ") + " |")
     print("\nFalse alerts at 0.6, by vibration:\n")
     for cue in OutCues.sounds {
         let wrong = others.filter { ($0.best[cue.id] ?? 0) >= 0.6 }

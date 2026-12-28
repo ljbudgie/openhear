@@ -87,6 +87,7 @@ final class OutSession: ObservableObject {
         health = ListeningHealth(startedAt: now)
         listener.onScores = { [weak self] scores, time, date in self?.heard(scores, at: time, date: date) }
         listener.onLevel = { [weak self] db, time in self?.measured(db, at: time) }
+        listener.setWindow(seconds: OutRules.windowSeconds)
         listener.start()
         haptics.keepAwake(true)
         // The screen must stay on: locked, iOS allows only plain buzzes.
@@ -126,7 +127,8 @@ final class OutSession: ObservableObject {
         haptics.stop()
         haptics.keepAwake(false)
         UIApplication.shared.isIdleTimerDisabled = false
-        if !wasListeningBefore { listener.stop() }
+        listener.setWindow(seconds: nil)
+        if wasListeningBefore { listener.restart() } else { listener.stop() }
     }
 
     /// Lock button, a call, or another app. Said by touch, because the cues change.

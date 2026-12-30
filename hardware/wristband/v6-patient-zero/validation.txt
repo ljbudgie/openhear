@@ -1,0 +1,18 @@
+=== MESH ===
+{"file": "openhear_v6_case.stl", "triangles": 2312, "bbox_mm": [45.2, 64.6, 13.9], "z_min": 0.0, "watertight": true, "winding_consistent": true, "open_edges": 0, "non_manifold_edges": 0, "components": 1, "volume_cm3": 14.257, "downward_faces_over_45deg": 42}
+{"file": "openhear_v6_lid.stl", "triangles": 2364, "bbox_mm": [45.2, 64.6, 3.0], "z_min": 0.0, "watertight": true, "winding_consistent": true, "open_edges": 0, "non_manifold_edges": 0, "components": 1, "volume_cm3": 4.656, "downward_faces_over_45deg": 0}
+{"file": "openhear_v6_lipo_tray.stl", "triangles": 304, "bbox_mm": [36.2, 30.1, 1.0], "z_min": 0.0, "watertight": true, "winding_consistent": true, "open_edges": 0, "non_manifold_edges": 0, "components": 1, "volume_cm3": 1.079, "downward_faces_over_45deg": 0}
+=== COLLISIONS (0 = pass) ===
+{"check": "check_case_lid", "overlap_mm3": 0.0}
+{"check": "check_case_tray", "overlap_mm3": 0.0}
+{"check": "check_lid_tray", "overlap_mm3": 0.0}
+{"check": "check_hw_enclosure", "overlap_mm3": 0.0}
+{"check": "check_signal_wires_enclosure", "overlap_mm3": 0.0}
+{"check": "check_signal_wires_hardware", "overlap_mm3": 0.0}
+{"check": "motor_skin_disc_volume_mm3", "value": 78.591, "expected_for_0.8mm_skin": 78.8}
+=== OPTIONS ===
+{"option": "pins_untrimmed", "case_height_mm": 13.9, "assembled_height_mm": 15.5, "hardware_overlap_mm3": 87.75}
+{"option": "grove_socket_left_on", "case_height_mm": 16.3, "assembled_height_mm": 17.9, "hardware_overlap_mm3": 48.0}
+=== ADDITIONAL WIRE CHECKS ===
+No overlap between any pair of the four modelled signal wires (6 pairs, 0.0 mm3).
+Fresh renders of the case, lid and tray match the saved STLs.

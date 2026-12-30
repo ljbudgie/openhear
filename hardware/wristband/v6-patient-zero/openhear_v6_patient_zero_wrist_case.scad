@@ -139,6 +139,12 @@ lip_t = 1.25;
 lip_clr = 0.45;
 rib_relief = rib_t + 2 * 0.6;
 
+// Lower signal wiring passage (8 mm wide, 2.2 mm high)
+wire_pass_x0 = -10.5;
+wire_pass_w = 8.0;
+wire_pass_z0 = 1.8;
+wire_pass_h = 2.2;
+
 // ---------- Helpers ----------
 module rrect(sx, sy, r) {
     rr = min(r, sx/2 - 0.01, sy/2 - 0.01);
@@ -167,6 +173,24 @@ module case_outer_solid() {
 
 // ---------- CASE ----------
 module case_part() {
+    difference() {
+        case_before_wiring();
+        union() {
+            // Lower signal-wire passage into the gap between switch and XIAO.
+            translate([wire_pass_x0, y_bay_a_c + bay_a_low_y/2 - 1.6, wire_pass_z0])
+                cube([wire_pass_w, y_rib1 - (y_bay_a_c + bay_a_low_y/2 - 1.6) + 0.5, wire_pass_h]);
+            // Side channel beside the Grove board, below the battery tray shelf.
+            translate([-20.5, y_bay_a_c + 10.4, wire_pass_z0])
+                cube([18.0, 3.95, wire_pass_h]);
+            // Entry into the side channel at the connector end.
+            translate([-20.5, y_bay_a_c + 7.0, wire_pass_z0])
+                cube([4.3, 7.35, wire_pass_h]);
+
+        }
+    }
+}
+
+module case_before_wiring() {
     union() {
         difference() {
             case_outer_solid();
@@ -325,6 +349,35 @@ module hw_switch() {
     translate([-inner_x/2 + 0.2, sw_cy - 4.15, sw_cz - 4.6]) cube([8.0, 8.3, 9.2]);
 }
 
+
+module wire_segment(a, b, d = 0.8) {
+    hull() {
+        translate(a) sphere(d=d, $fn=12);
+        translate(b) sphere(d=d, $fn=12);
+    }
+}
+
+// Four 0.8 mm representative signal wires from the former Grove connector pads.
+// Routed toward -X, along the divider-side edge, and through the lower passage.
+module signal_wires() {
+    for (i=[0:3]) {
+        pad_y = -3 + 2*i;
+        left_x = -20.0 + i*0.95;
+        route_y = y_bay_a_c + 13.8 - i*0.95;
+        route_z = 3.0;
+        exit_x = -9.5 + i*2.0;
+        pts = [
+            [-11.8, y_bay_a_c + pad_y, 3.3],
+            [left_x, y_bay_a_c + pad_y, route_z],
+            [left_x, route_y, route_z],
+            [exit_x, route_y, route_z],
+            [exit_x, y_rib1 + 1.0, route_z]
+        ];
+        color([0.1,0.7,0.3])
+        for (j=[0:len(pts)-2]) wire_segment(pts[j], pts[j+1]);
+    }
+}
+
 module all_hardware() {
     hw_grove();
     hw_lipo();
@@ -332,7 +385,17 @@ module all_hardware() {
     hw_switch();
 }
 
-if (part == "case") {
+if (part == "check_signal_wires_enclosure") {
+    intersection() {
+        union() { case_part(); lid_assembled(); lipo_tray_assembled(); }
+        signal_wires();
+    }
+} else if (part == "check_signal_wires_hardware") {
+    intersection() { all_hardware(); signal_wires(); }
+} else if (part == "wiring_view") {
+    color([0.7,0.7,0.7,0.35]) case_part();
+    signal_wires();
+} else if (part == "case") {
     case_part();
 } else if (part == "lid") {
     lid_part();

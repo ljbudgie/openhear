@@ -67,7 +67,8 @@ if __name__ == "__main__":
             render(p, path)
         print(json.dumps(mesh_report(path)))
     print("=== COLLISIONS (0 = pass) ===")
-    for c in ["check_case_lid", "check_case_tray", "check_lid_tray", "check_hw_enclosure"]:
+    for c in ["check_case_lid", "check_case_tray", "check_lid_tray", "check_hw_enclosure",
+             "check_signal_wires_enclosure", "check_signal_wires_hardware"]:
         print(json.dumps({"check": c, "overlap_mm3": collision(c)}))
     skin = collision("check_motor_skin")
     print(json.dumps({"check": "motor_skin_disc_volume_mm3", "value": skin,
